@@ -1221,8 +1221,7 @@ tr:hover .xp-ic{opacity:1}
           <label for="f-repeat">반복</label>
           <select class="input" id="f-repeat" name="repeat">
             <option value="">반복 안 함</option>
-            <option value="daily">매일</option>
-            <option value="weekdays">평일 (월~금)</option>
+            <option value="daily">매일 (월~금, 주말 제외)</option>
             <option value="weekly">매주 (마감일과 같은 요일)</option>
             <option value="monthly">매월 (마감일과 같은 날짜)</option>
           </select>
@@ -1701,14 +1700,14 @@ const Repeat = {
     if(!t.repeat) return '';
     const d=DateUtil.parse(t.dueDate);
     const anchor=this.anchor(t);
-    return { daily:'매일', weekdays:'평일', weekly:`매주 ${'일월화수목금토'[d.getDay()]}요일`, monthly:`매월 ${anchor>=29?anchor+'일(없으면 말일)':anchor+'일'}` }[t.repeat] || '';
+    return { daily:'매일(월~금)', weekdays:'매일(월~금)', weekly:`매주 ${'일월화수목금토'[d.getDay()]}요일`, monthly:`매월 ${anchor>=29?anchor+'일(없으면 말일)':anchor+'일'}` }[t.repeat] || '';
   },
   /* 매월 반복 기준일: 처음 정한 날짜(repeatDay). 없으면(이전 버전 데이터) 현재 마감일의 날짜 */
   anchor(t){ return Number(t.repeatDay) || DateUtil.parse(t.dueDate).getDate(); },
   step(iso,rule,anchorDay){
     const d=DateUtil.parse(iso);
-    if(rule==='daily') d.setDate(d.getDate()+1);
-    else if(rule==='weekdays'){ do{ d.setDate(d.getDate()+1); }while(d.getDay()===0||d.getDay()===6); }
+    /* '매일'은 월~금만 (주말 제외) — 예전 '평일' 설정과 같게 동작 */
+    if(rule==='daily'||rule==='weekdays'){ do{ d.setDate(d.getDate()+1); }while(d.getDay()===0||d.getDay()===6); }
     else if(rule==='weekly') d.setDate(d.getDate()+7);
     else if(rule==='monthly' && anchorDay){
       const lastThis=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(), cand=new Date(d.getFullYear(),d.getMonth(),Math.min(anchorDay,lastThis));
@@ -2426,7 +2425,7 @@ const Modal = {
     f.dueTime.value = data.dueTime || '';
     f.starred.checked = !!data.starred;
     this.setAdv(!!task);
-    f.repeat.value = data.repeat || '';
+    f.repeat.value = data.repeat==='weekdays' ? 'daily' : (data.repeat || '');   // 예전 '평일' = 지금의 '매일'
     this.cl = (data.checklist||[]).map(c=>({ ...c }));
     this.renderCl(); document.getElementById('clNew').value='';
     f.id.value = task?task.id:'';
@@ -3375,6 +3374,18 @@ function renderSaveState(){
   const row=document.getElementById('cloudRow'); if(row) row.style.display=(st==='local' && Cloud.available())?'flex':'none';
 }
 
+const WeekendFix = {
+  busy:false,
+  run(){
+    if(this.busy) return; this.busy=true;
+    try{
+      const list=TaskStore.getAll().filter(t=>(t.repeat==='daily'||t.repeat==='weekdays') && t.status!=='done' && [0,6].includes(DateUtil.parse(t.dueDate).getDay()));
+      list.forEach(t=>{ const d=DateUtil.parse(t.dueDate); d.setDate(d.getDate()+(d.getDay()===6?2:1)); TaskStore.update(t.id,{ dueDate:DateUtil.toISO(d) }); });
+    }finally{ this.busy=false; }
+  }
+};
+TaskStore.subscribe(()=>setTimeout(()=>WeekendFix.run(),0));
+setTimeout(()=>WeekendFix.run(),0);
 TaskStore.subscribe(()=>{ renderSaveState(); AlertEngine.onDataChange(); App.render(); if(CenterAlert.queue.length) CenterAlert.render(); });   // 데이터 변경 시 화면 자동 갱신
 window.addEventListener('hashchange',()=>App.render());
 

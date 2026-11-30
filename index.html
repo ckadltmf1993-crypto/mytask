@@ -3410,9 +3410,12 @@ const SystemNotify = {
   async show(title,body,id){
     if(!this.granted()) return;
     const opt={ body, icon:'icons/icon-192.png', badge:'icons/icon-192.png', tag:id?'task-'+id:'mytask', renotify:true, requireInteraction:true, data:{ id } };
+    /* 서비스워커로 표시 (안드로이드 크롬은 이 방식만 지원). 아직 준비 전이거나 실패하면 일반 알림으로 다시 시도 */
     try{
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-      if(reg) return reg.showNotification('MY TASK · '+title, opt);
+      if(reg && reg.active){ await reg.showNotification('MY TASK · '+title, opt); return; }
+    }catch(e){}
+    try{
       const n=new Notification('MY TASK · '+title, opt); n.onclick=()=>{ window.focus(); if(id) Modal.open(TaskStore.get(id)); n.close(); };
     }catch(e){}
   }

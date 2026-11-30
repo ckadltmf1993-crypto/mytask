@@ -632,6 +632,34 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .note-body-input{width:100%;min-height:300px;max-height:56vh;overflow-y:auto;border:none;outline:none;background:transparent;font-size:14.5px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word;cursor:text}
 .note-body-input.is-empty::before{content:attr(data-placeholder);color:var(--text-3);pointer-events:none;position:absolute}
 .note-body-input b,.note-body-input strong,.note-body b{font-weight:700;color:inherit}
+.nav{padding:10px 12px}
+.nav-item{padding:8px 12px}
+.nav-label{padding:10px 12px 4px}
+/* v13: 버전 · 휴지통 · 백업 안내 · 알림 테스트 · 반복 종료일 */
+.tp-ver{font-size:10.5px;color:#6f7f9c;margin:10px 2px 0}
+.set-ver{font-size:11.5px;color:var(--text-3);margin-top:14px}
+.tp-note.warn{color:#f5b971}
+.backup-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;margin-bottom:16px;border:1px solid #f3dcb5;background:#fff8ec;border-radius:var(--radius);font-size:13px;color:#8a5a12}
+[data-theme="dark"] .backup-banner{background:rgba(245,160,74,.1);border-color:rgba(245,160,74,.3);color:#f5c98a}
+.backup-banner svg{width:17px;height:17px;flex-shrink:0}
+.backup-banner span{flex:1;min-width:220px}
+.trash-list{list-style:none}
+.trash-list li{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border)}
+.trash-list li:last-child{border-bottom:none}
+.tr-body{flex:1;min-width:0}
+.tr-title{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-meta{font-size:12px;color:var(--text-3);margin-top:2px}
+.tr-del{color:var(--red);border:1px solid transparent}
+.tr-del:hover{background:var(--red-soft)}
+.alert-test{margin-top:18px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px}
+.alert-test .row{display:flex;gap:8px;flex-wrap:wrap}
+.at-state{font-size:12.5px}
+.at-state.ok{color:var(--green)} .at-state.err{color:var(--red)} .at-state.wait{color:var(--orange)}
+.repeat-until{display:none;margin-top:10px}
+.repeat-until label{font-size:12.5px;font-weight:600;display:block;margin-bottom:6px}
+.repeat-until label small{font-weight:400;color:var(--text-3)}
+@media (max-width:640px){ .trash-list li{flex-wrap:wrap;padding:12px 16px} .tr-body{flex-basis:100%} }
+
 /* 메모장 글꼴 (설정에서 선택) */
 :root{--font-base:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,sans-serif;--note-font:var(--font-base);--note-scale:1}
 .note-body-input,.note-title-input,.note-card h4,.note-card .note-body{font-family:var(--note-font)}
@@ -1121,7 +1149,11 @@ tr:hover .xp-ic{opacity:1}
         <button type="button" class="tool-item" data-action="export" title="업무를 구글·아웃룩 캘린더용 파일(.ics)로 저장"><span data-icon="calendar"></span><span>캘린더로 내보내기</span></button>
         <button type="button" class="tool-item" id="themeBtn" aria-label="화면 테마 변경" title="라이트/다크 모드"></button>
         <button type="button" class="tool-item" id="helpBtn" title="사용 가이드"><span data-icon="help"></span><span>사용 가이드</span></button>
+        <button type="button" class="tool-item" id="alertTestBtn" title="알림이 PC·휴대폰에 뜨는지 확인"><span data-icon="bell"></span><span>알림 테스트</span></button>
+        <div class="tp-label">데이터 백업 상태</div>
+        <div class="tp-note" id="backupInfo"></div>
         <button type="button" class="install-btn" id="installBtn"><span data-icon="download"></span>앱으로 설치하기</button>
+        <div class="tp-ver" id="appVer"></div>
       </div>
       <button type="button" class="profile" id="profileBtn" title="내 정보·화면 설정">
         <div class="avatar" id="avatar">나</div>
@@ -1225,7 +1257,11 @@ tr:hover .xp-ic{opacity:1}
             <option value="weekly">매주 (마감일과 같은 요일)</option>
             <option value="monthly">매월 (마감일과 같은 날짜)</option>
           </select>
-          <span class="form-hint">반복 업무를 완료하면 다음 마감일로 새 업무가 자동으로 만들어집니다.</span>
+          <div class="repeat-until" id="repeatUntilRow">
+            <label for="f-repeat-until">반복 종료일 <small>(선택 · 비워 두면 계속 반복)</small></label>
+            <input class="input" type="date" id="f-repeat-until" name="repeatUntil">
+          </div>
+          <span class="form-hint">반복 업무를 완료하면 다음 마감일로 새 업무가 자동으로 만들어집니다. 종료일이 지나면 더 만들지 않아요.</span>
         </div>
         <div class="form-group full">
           <label>세부 체크리스트</label>
@@ -1379,8 +1415,15 @@ tr:hover .xp-ic{opacity:1}
           </div>
         </div>
       </div>
+      <div class="alert-test" id="alertTest">
+        <b>알림 테스트</b>
+        <div class="at-state" id="alertState"></div>
+        <div class="row"><button type="button" class="btn btn-outline btn-sm" data-atest="0">지금 테스트</button><button type="button" class="btn btn-outline btn-sm" data-atest="10">10초 뒤 테스트</button></div>
+        <span class="form-hint">'10초 뒤 테스트'를 누르고 창을 최소화해 보세요. 최소화 상태에서도 알림이 오는지 확인할 수 있어요.</span>
+      </div>
       <div class="cloud-box" id="cloudBox"></div>
       <button type="button" class="btn btn-outline btn-sm" id="reGuide" style="margin-top:18px"><span data-icon="help"></span>사용 가이드 다시 보기</button>
+      <div class="set-ver" id="setVer"></div>
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-outline" data-set-close>취소</button>
@@ -1427,6 +1470,8 @@ tr:hover .xp-ic{opacity:1}
 /* =========================================================
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
+/* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
+const APP_VERSION = 'v13';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -1609,7 +1654,9 @@ const TaskStore = {
     if(data.status && data.status!==old.status){
       if(data.status==='done'){
         next.prevStatus=old.status; next.completedAt=DateUtil.toISO(new Date());
-        if(next.repeat && !next.nextId){                       // 반복 업무 → 다음 업무 자동 생성
+        this._repeatEnded=false;
+        if(next.repeat && !next.nextId && next.repeatUntil && Repeat.nextDate(next)>next.repeatUntil) this._repeatEnded=true;   // 반복 종료일이 지나면 더 만들지 않음
+        else if(next.repeat && !next.nextId){                  // 반복 업무 → 다음 업무 자동 생성
           const sp=this._makeNext(next); this._tasks.push(sp); Cloud.save(sp); next.nextId=sp.id; this._lastSpawn=sp.id;
         }
       } else if(old.status==='done'){
@@ -1700,7 +1747,9 @@ const Repeat = {
     if(!t.repeat) return '';
     const d=DateUtil.parse(t.dueDate);
     const anchor=this.anchor(t);
-    return { daily:'매일(월~금)', weekdays:'매일(월~금)', weekly:`매주 ${'일월화수목금토'[d.getDay()]}요일`, monthly:`매월 ${anchor>=29?anchor+'일(없으면 말일)':anchor+'일'}` }[t.repeat] || '';
+    const base={ daily:'매일(월~금)', weekdays:'매일(월~금)', weekly:`매주 ${'일월화수목금토'[d.getDay()]}요일`, monthly:`매월 ${anchor>=29?anchor+'일(없으면 말일)':anchor+'일'}` }[t.repeat] || '';
+    if(!base || !t.repeatUntil) return base;
+    const u=DateUtil.parse(t.repeatUntil); return `${base} · ${u.getMonth()+1}/${u.getDate()}까지`;
   },
   /* 매월 반복 기준일: 처음 정한 날짜(repeatDay). 없으면(이전 버전 데이터) 현재 마감일의 날짜 */
   anchor(t){ return Number(t.repeatDay) || DateUtil.parse(t.dueDate).getDate(); },
@@ -1849,7 +1898,8 @@ const MENU = [
   { id:'kanban',    label:'칸반 보드', icon:'columns',   group:'일정 보기' },
   { id:'report',    label:'주간 리포트', icon:'report',  group:'일정 보기' },
   { id:'notes',     label:'메모장',    icon:'note',      group:'기타', count:()=>NoteStore.getAll().length },
-  { id:'alerts',    label:'알림 센터', icon:'bell',      group:'기타', count:()=>AlertCenter.unreadCount(), alert:true }
+  { id:'alerts',    label:'알림 센터', icon:'bell',      group:'기타', count:()=>AlertCenter.unreadCount(), alert:true },
+  { id:'trash',     label:'휴지통',    icon:'trash',     group:'기타', count:()=>Trash.items.length }
 ];
 
 /* =========================================================
@@ -2090,6 +2140,7 @@ const VIEWS = {
 
     return `
     ${TaskStore.hasSamples()?`<div class="sample-banner">${icon('info')}<span>지금 보이는 업무 중 일부는 <b>예시 데이터</b>입니다. 직접 수정한 업무는 남고 나머지 예시만 지울 수 있습니다.</span><button class="btn btn-outline btn-sm" data-action="clearsamples">예시 데이터 지우기</button></div>`:''}
+    ${BackupInfo.banner()}
     <div class="welcome">
       <div><h2>안녕하세요, ${Prefs.get('name')?UI.esc(Prefs.get('name'))+'님':'반가워요'}</h2>
         <p>${DateUtil.full(DateUtil.today())} · ${sum.map(([h,g])=>g?`<button class="sum-link" data-goto="${g}">${h}</button>`:`<span>${h}</span>`).join(' · ')}</p></div>
@@ -2310,6 +2361,27 @@ const VIEWS = {
     </div>`;
   },
 
+  /* 휴지통 화면 */
+  trash(){
+    const list=Trash.items;
+    const d=iso=>{ const x=new Date(iso); return `${x.getMonth()+1}.${String(x.getDate()).padStart(2,'0')} ${String(x.getHours()).padStart(2,'0')}:${String(x.getMinutes()).padStart(2,'0')}`; };
+    const left=iso=>Math.max(0,Trash.DAYS-Math.floor((Date.now()-new Date(iso).getTime())/864e5));
+    return `<div class="card">
+      <div class="card-header">
+        <div class="card-title">${icon('trash')}휴지통 <span class="sub">삭제한 업무·메모를 ${Trash.DAYS}일 동안 보관해요 · 이 기기에만 보관</span></div>
+        ${list.length?`<button class="btn btn-outline btn-sm" data-action="trashempty">휴지통 비우기</button>`:''}
+      </div>
+      ${list.length?`<ul class="trash-list">${list.map(x=>`<li>
+        <span class="badge no-dot ${x.kind==='task'?'b-company':'b-personal'}">${x.kind==='task'?'업무':'메모'}</span>
+        <div class="tr-body"><div class="tr-title">${UI.esc(Trash.title(x))}</div>
+          <div class="tr-meta">${x.kind==='task'?`${LABELS.category[x.item.category]||''} · 마감 ${DateUtil.short(x.item.dueDate)} · `:''}삭제 ${d(x.deletedAt)} · ${left(x.deletedAt)}일 뒤 자동 삭제</div></div>
+        <button class="btn btn-outline btn-sm" data-action="trashrestore" data-tid="${UI.esc(x.tid)}">되살리기</button>
+        <button class="btn btn-sm tr-del" data-action="trashpurge" data-tid="${UI.esc(x.tid)}">완전히 삭제</button>
+      </li>`).join('')}</ul>`
+      :`<div class="empty">${icon('trash')}<div>휴지통이 비어 있어요. 삭제한 업무와 메모는 여기에서 ${Trash.DAYS}일 동안 되살릴 수 있어요.</div></div>`}
+    </div>`;
+  },
+
   alerts(){
     const items=AlertCenter.items(), unread=items.filter(n=>n.unread).length, sound=Prefs.get('sound');
     return `<div class="card">
@@ -2426,6 +2498,7 @@ const Modal = {
     f.starred.checked = !!data.starred;
     this.setAdv(!!task);
     f.repeat.value = data.repeat==='weekdays' ? 'daily' : (data.repeat || '');   // 예전 '평일' = 지금의 '매일'
+    f.repeatUntil.value = data.repeatUntil || ''; this.toggleUntil();
     this.cl = (data.checklist||[]).map(c=>({ ...c }));
     this.renderCl(); document.getElementById('clNew').value='';
     f.id.value = task?task.id:'';
@@ -2440,6 +2513,7 @@ const Modal = {
   },
   close(){ this.el.classList.remove('open'); },
   cl:[],
+  toggleUntil(){ document.getElementById('repeatUntilRow').style.display = this.form.repeat.value ? 'block' : 'none'; },
   setAdv(open){ document.getElementById('advBox').classList.toggle('open',open); document.getElementById('advToggle').setAttribute('aria-expanded',String(open)); },
   renderCl(){
     document.getElementById('clEditor').innerHTML=this.cl.map((c,i)=>`<div class="cl-item"><input type="checkbox" data-cli="${i}" ${c.done?'checked':''}><input class="input" data-clt="${i}" value="${UI.esc(c.text)}"><button type="button" data-cld="${i}" title="항목 삭제">${icon('x')}</button></div>`).join('');
@@ -2465,7 +2539,10 @@ const Modal = {
       alert = fd.alertUnit + n;
     }
     if(fd.dueDate<fd.createdAt){ this.setAdv(true); f.dueDate.classList.add('invalid'); return toast('마감일은 등록일 이후여야 합니다.'); }
-    const payload={ title:fd.title.trim(), category:fd.category, detail:fd.detail.trim(), createdAt:fd.createdAt, dueDate:fd.dueDate, priority:fd.priority, status:fd.status, dueTime:fd.dueTime||'', alert, starred:f.starred.checked, repeat:fd.repeat||'', repeatDay: Modal.repeatDayFor(fd), checklist:this.cl.filter(c=>c.text.trim()).map(c=>({ ...c, text:c.text.trim() })) };
+    const repeatUntil = fd.repeat ? (fd.repeatUntil||'') : '';
+    if(repeatUntil && repeatUntil<fd.dueDate){ this.setAdv(true); f.repeatUntil.classList.add('invalid'); return toast('반복 종료일은 마감일 이후여야 합니다.'); }
+    f.repeatUntil.classList.remove('invalid');
+    const payload={ title:fd.title.trim(), category:fd.category, detail:fd.detail.trim(), createdAt:fd.createdAt, dueDate:fd.dueDate, priority:fd.priority, status:fd.status, dueTime:fd.dueTime||'', alert, starred:f.starred.checked, repeat:fd.repeat||'', repeatUntil, repeatDay: Modal.repeatDayFor(fd), checklist:this.cl.filter(c=>c.text.trim()).map(c=>({ ...c, text:c.text.trim() })) };
     if(fd.id){ TaskStore.update(Number(fd.id),payload); toast('업무가 수정되었습니다.'); }
     else { TaskStore.add(payload); toast('새 업무가 등록되었습니다.'); }
     this.close();
@@ -2561,6 +2638,44 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') Postpone.close(); 
 window.addEventListener('resize',()=>Postpone.close());
 document.addEventListener('scroll',e=>{ if(Postpone.el && Postpone.id!==null && !Postpone.el.contains(e.target) && Math.abs(scrollY-(Postpone.sy||0))>60) Postpone.close(); },true);
 
+/* 마지막 백업 날짜 안내 */
+const BackupInfo = {
+  days(){ const b=Prefs.get('lastBackup'); return b ? Math.floor((DateUtil.today()-DateUtil.parse(b.slice(0,10)))/864e5) : null; },
+  text(){ const b=Prefs.get('lastBackup'); if(!b) return '아직 백업 파일을 만든 적이 없어요.'; const d=new Date(b), n=this.days();
+    return `마지막 백업: ${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} (${n===0?'오늘':n+'일 전'})`; },
+  render(){ const el=document.getElementById('backupInfo'); if(el){ el.textContent=this.text(); el.classList.toggle('warn', this.needed()); } },
+  /* 로그인하지 않고(이 브라우저에만 저장) 7일 넘게 백업하지 않았으면 안내. '다음에'를 누르면 7일 뒤 다시 */
+  needed(){ if(TaskStore.mode==='cloud') return false; const n=this.days(); return n===null || n>=7; },
+  banner(){
+    if(!this.needed() || !TaskStore.getAll().some(t=>!t.sample)) return '';
+    const later=Prefs.get('backupNudgeAt'); if(later && Date.now()-new Date(later).getTime()<7*864e5) return '';
+    const n=this.days();
+    return `<div class="backup-banner">${icon('download')}<span>${n===null?'아직 백업 파일이 없어요.':`마지막 백업 후 ${n}일 지났어요.`} 지금은 이 브라우저에만 저장돼 있어서 가끔 백업해 두는 게 안전해요.</span><button class="btn btn-primary btn-sm" data-action="backupnow">지금 백업</button><button class="btn btn-outline btn-sm" data-action="backuplater">다음에</button></div>`;
+  }
+};
+
+/* 휴지통 — 삭제한 업무·메모를 30일 동안 보관 (이 기기에만 저장) */
+const Trash = {
+  KEY:'mytask.trash.v1', DAYS:30, MAX:300, items:[],
+  load(){ try{ const d=JSON.parse(localStorage.getItem(this.KEY)||'[]'); this.items=Array.isArray(d)?d:[]; }catch(e){ this.items=[]; } this.prune(); },
+  save(){ try{ localStorage.setItem(this.KEY, JSON.stringify(this.items)); }catch(e){} },
+  prune(){ const lim=Date.now()-this.DAYS*864e5; const n=this.items.length; this.items=this.items.filter(x=>new Date(x.deletedAt).getTime()>lim).slice(0,this.MAX); if(n!==this.items.length) this.save(); },
+  add(kind,item){ const deletedAt=new Date().toISOString(), tid=`${kind}:${item.id}:${deletedAt}`; this.items.unshift({ tid, kind, item:JSON.parse(JSON.stringify(item)), deletedAt }); this.prune(); this.save(); return tid; },
+  get(tid){ return this.items.find(x=>x.tid===tid); },
+  drop(tid){ this.items=this.items.filter(x=>x.tid!==tid); this.save(); App.renderNav(); },
+  restore(tid){
+    const x=this.get(tid); if(!x) return;
+    if(x.kind==='task'){ if(!TaskStore.get(x.item.id)){ AlertEngine.suppress=true; TaskStore.restore(x.item,TaskStore.getAll().length); AlertEngine.suppress=false; } }
+    else if(!NoteStore.get(x.item.id)) NoteStore.restore(x.item);
+    this.drop(tid); App.render();
+    toast(`"${this.title(x)}" ${x.kind==='task'?'업무':'메모'}를 되살렸습니다.`);
+  },
+  purge(tid){ const x=this.get(tid); if(!x) return; if(!window.confirm(`"${this.title(x)}"을(를) 완전히 삭제할까요?\n완전히 삭제하면 되살릴 수 없어요.`)) return; this.drop(tid); App.render(); toast('완전히 삭제했습니다.'); },
+  empty(){ if(!this.items.length) return; if(!window.confirm(`휴지통의 ${this.items.length}개를 모두 완전히 삭제할까요?\n완전히 삭제하면 되살릴 수 없어요.`)) return; this.items=[]; this.save(); App.render(); toast('휴지통을 비웠습니다.'); },
+  title(x){ return x.kind==='task' ? (x.item.title||'제목 없음') : (x.item.title || (x.item.body||'').split('\n')[0].slice(0,40) || '제목 없는 메모'); }
+};
+Trash.load();
+
 /* 빠른 등록 */
 const QuickAdd = {
   add(openDetail){
@@ -2589,7 +2704,7 @@ function completeWithToast(id){
   const t=TaskStore.get(id), wasDone=t.status==='done';
   TaskStore.toggleDone(id);
   const now=TaskStore.get(id), sp=now.nextId && TaskStore.get(now.nextId);
-  const msg = wasDone ? `"${t.title}" 완료를 취소했습니다.` : sp ? `"${t.title}" 완료! 다음 반복 업무를 ${DateUtil.short(sp.dueDate)}로 등록했어요.` : `"${t.title}" 완료!`;
+  const msg = wasDone ? `"${t.title}" 완료를 취소했습니다.` : sp ? `"${t.title}" 완료! 다음 반복 업무를 ${DateUtil.short(sp.dueDate)}로 등록했어요.` : (TaskStore._repeatEnded ? `"${t.title}" 완료! 반복 종료일이 지나 반복이 끝났어요.` : `"${t.title}" 완료!`);
   toast(msg, { action:'되돌리기', onAction:()=>TaskStore.toggleDone(id) });
 }
 
@@ -2642,8 +2757,8 @@ document.addEventListener('click',e=>{
     case 'new': Modal.open(null,{category:act.dataset.category}); break;
     case 'edit': Modal.open(TaskStore.get(id)); break;
     case 'delete': {
-      const t=TaskStore.get(id), idx=TaskStore.indexOf(id); TaskStore.remove(id);
-      toast(`"${t.title}" 업무를 삭제했습니다.`, { action:'되돌리기', onAction:()=>{ AlertEngine.suppress=true; TaskStore.restore(t,idx); AlertEngine.suppress=false; toast('삭제를 취소했습니다.'); } });
+      const t=TaskStore.get(id), idx=TaskStore.indexOf(id); const tid=Trash.add('task',t); TaskStore.remove(id);
+      toast(`"${t.title}" 업무를 휴지통으로 옮겼습니다.`, { action:'되돌리기', onAction:()=>{ AlertEngine.suppress=true; Trash.drop(tid); TaskStore.restore(t,idx); AlertEngine.suppress=false; toast('삭제를 취소했습니다.'); } });
       break;
     }
     case 'toggle': completeWithToast(id); break;
@@ -2690,6 +2805,11 @@ document.addEventListener('click',e=>{
     case 'qaadd': QuickAdd.add(false); break;
     case 'qadetail': QuickAdd.add(true); break;
     case 'qacat': { const v=document.getElementById('qaInput')?.value||''; listState.qaCat=act.dataset.c; App.render(); const n=document.getElementById('qaInput'); if(n){ n.value=v; n.focus(); } break; }
+    case 'trashrestore': Trash.restore(act.dataset.tid); break;
+    case 'trashpurge': Trash.purge(act.dataset.tid); break;
+    case 'trashempty': Trash.empty(); break;
+    case 'backupnow': Backup.save(); break;
+    case 'backuplater': Prefs.set('backupNudgeAt',new Date().toISOString()); App.render(); break;
     case 'readall': AlertCenter.markAllRead(); App.render(); toast('모든 알림을 읽음 처리했습니다.'); break;
   }
 });
@@ -2713,6 +2833,7 @@ Modal.el.addEventListener('click',e=>{ if(e.target===Modal.el || e.target.closes
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ NoteEditor.close(); Modal.close(); App.closeSidebar(); document.getElementById('settingsModal').classList.remove('open'); } });
 
 Modal.form.alert.addEventListener('change',()=>Modal.toggleCustom());
+Modal.form.repeat.addEventListener('change',()=>Modal.toggleUntil());
 document.getElementById('advToggle').addEventListener('click',()=>Modal.setAdv(!document.getElementById('advBox').classList.contains('open')));
 /* 체크리스트 편집 */
 document.getElementById('clNew').addEventListener('keydown',e=>{
@@ -3015,6 +3136,18 @@ const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
 const Cloud = {
   fb:null, user:null, unsub:null, status:'local',
+  inflight:0, hasPW:false, lastSync:null, failed:false,
+  /* 서버가 저장을 확인할 때까지 '저장 중'으로 표시 */
+  track(p,msg){ this.inflight++; this.refresh();
+    return p.then(()=>{ this.failed=false; },e=>{ this.failed=true; toast(msg+': '+(e.code||e.message)); })
+            .finally(()=>{ this.inflight=Math.max(0,this.inflight-1); if(!this.inflight && !this.failed && navigator.onLine) this.lastSync=new Date(); this.refresh(); }); },
+  refresh(){
+    if(!this.user) return;
+    if(this.failed) return this.setStatus('error');
+    if(!navigator.onLine) return this.setStatus('offline');
+    if(this.inflight || this.hasPW) return this.setStatus('saving');
+    this.setStatus('synced');
+  },
   PENDING_KEY:'mytask.pending.v1',
   available(){ return /^https?:$/.test(location.protocol) && !!FIREBASE_CONFIG.apiKey; },
   setStatus(s){ this.status=s; renderSaveState(); },
@@ -3087,7 +3220,9 @@ const Cloud = {
       this.unsub && this.unsub();
       this.unsub=F.onSnapshot(this.col(),{ includeMetadataChanges:true },snap=>{
         TaskStore.applyRemote(snap.docs.map(d=>({ ...d.data(), id:Number(d.id) })));
-        this.setStatus(snap.metadata.fromCache && !navigator.onLine ? 'offline' : 'synced');
+        this.hasPW=snap.metadata.hasPendingWrites;
+        if(!snap.metadata.fromCache && !this.hasPW && !this.inflight) this.lastSync=new Date();
+        this.refresh();
       },err=>{ this.setStatus('error'); toast('동기화 오류: '+(err.code||err.message)); });
       this.unsubN && this.unsubN();
       this.unsubN=F.onSnapshot(this.colN(),{ includeMetadataChanges:false },snap=>{
@@ -3113,22 +3248,22 @@ const Cloud = {
   save(t){
     if(TaskStore.mode!=='cloud') return;
     if(!this.user || !this.fb) return this.queue(t.id,this.clean(t));
-    this.fb.F.setDoc(this.ref(t.id), this.clean(t)).catch(e=>{ this.setStatus('error'); toast('클라우드 저장 실패: '+e.code); });
+    this.track(this.fb.F.setDoc(this.ref(t.id), this.clean(t)),'클라우드 저장 실패');
   },
   remove(id){
     if(TaskStore.mode!=='cloud') return;
     if(!this.user || !this.fb) return this.queue(id,null);
-    this.fb.F.deleteDoc(this.ref(id)).catch(e=>{ this.setStatus('error'); toast('클라우드 삭제 실패: '+e.code); });
+    this.track(this.fb.F.deleteDoc(this.ref(id)),'클라우드 삭제 실패');
   },
   saveNote(n){
     if(NoteStore.mode!=='cloud') return;
     if(!this.user || !this.fb) return this.queue('n:'+n.id,this.clean(n));
-    this.fb.F.setDoc(this.refN(n.id), this.clean(n)).catch(e=>{ this.setStatus('error'); toast('메모 저장 실패: '+e.code); });
+    this.track(this.fb.F.setDoc(this.refN(n.id), this.clean(n)),'메모 저장 실패');
   },
   removeNote(id){
     if(NoteStore.mode!=='cloud') return;
     if(!this.user || !this.fb) return this.queue('n:'+id,null);
-    this.fb.F.deleteDoc(this.refN(id)).catch(e=>{ this.setStatus('error'); toast('메모 삭제 실패: '+e.code); });
+    this.track(this.fb.F.deleteDoc(this.refN(id)),'메모 삭제 실패');
   },
   async replaceNotes(oldList,newList){
     if(!this.user || !this.fb){ oldList.forEach(n=>this.queue('n:'+n.id,null)); newList.forEach(n=>this.queue('n:'+n.id,this.clean(n))); return; }
@@ -3272,8 +3407,9 @@ const NoteEditor = {
   },
   remove(){
     const n=NoteStore.get(this.id); if(!n) return;
-    this.id=null; this.el.classList.remove('open'); NoteStore.remove(n.id);
-    if(n.title.trim()||n.body.trim()) toast('메모를 삭제했습니다.',{ action:'되돌리기', onAction:()=>NoteStore.restore(n) });
+    this.id=null; this.el.classList.remove('open');
+    const tid=(n.title.trim()||n.body.trim()) ? Trash.add('note',n) : null; NoteStore.remove(n.id);
+    if(tid) toast('메모를 휴지통으로 옮겼습니다.',{ action:'되돌리기', onAction:()=>{ Trash.drop(tid); NoteStore.restore(n); } });
   }
 };
 document.getElementById('noteDel').innerHTML=icon('trash');
@@ -3321,6 +3457,7 @@ const Backup = {
     const url=URL.createObjectURL(blob), a=document.createElement('a');
     a.href=url; a.download=`mytask_backup_${DateUtil.toISO(new Date()).replace(/-/g,'')}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500);
+    Prefs.set('lastBackup',new Date().toISOString()); BackupInfo.render(); if(App.current==='dashboard') App.render();
     toast('백업 파일을 저장했습니다.');
   },
   /* 현재 데이터를 파일로 저장 (복원 직전 자동 보관용) */
@@ -3328,7 +3465,7 @@ const Backup = {
     const now=new Date(), stamp=`${DateUtil.toISO(now).replace(/-/g,'')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
     const blob=new Blob([JSON.stringify({ ...TaskStore.exportData(), notes:NoteStore.getAll() },null,2)],{ type:'application/json' });
     const url=URL.createObjectURL(blob), a=document.createElement('a');
-    a.href=url; a.download=`${prefix}_${stamp}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500);
+    a.href=url; a.download=`${prefix}_${stamp}.json`; document.body.appendChild(a); a.click(); a.remove(); Prefs.set('lastBackup',new Date().toISOString()); setTimeout(()=>URL.revokeObjectURL(url),1500);
   },
   restore(file){
     const r=new FileReader();
@@ -3361,9 +3498,10 @@ function renderSaveState(){
   const map={
     local:  ['', TaskStore.saveOk ? '이 브라우저에 자동 저장 중' : '자동 저장 불가 · 백업 저장을 이용하세요'],
     connecting:['wait','클라우드 연결 중…'],
-    synced: ['cloud', `클라우드 동기화됨 · ${Cloud.user?.email||''}`],
-    offline:['wait','오프라인 · 연결되면 자동 동기화'],
-    error:  ['err','동기화 오류 · 잠시 후 다시 시도']
+    saving: ['wait','서버에 저장 중…'],
+    synced: ['cloud', `서버 저장 완료${Cloud.lastSync?' · '+String(Cloud.lastSync.getHours()).padStart(2,'0')+':'+String(Cloud.lastSync.getMinutes()).padStart(2,'0'):''} · ${Cloud.user?.email||''}`],
+    offline:['wait',`오프라인 · 저장 대기 중${Cloud.inflight?' '+Cloud.inflight+'건':''} (연결되면 자동 전송)`],
+    error:  ['err','서버 저장 실패 · 인터넷 확인 후 다시 수정해 주세요']
   };
   const [cls,text]=map[st]||map.local;
   el.className='save-state '+cls+(st==='local'&&!TaskStore.saveOk?' err':'');
@@ -3385,6 +3523,8 @@ const WeekendFix = {
   }
 };
 TaskStore.subscribe(()=>setTimeout(()=>WeekendFix.run(),0));
+window.addEventListener('online',()=>Cloud.refresh());
+window.addEventListener('offline',()=>Cloud.refresh());
 setTimeout(()=>WeekendFix.run(),0);
 TaskStore.subscribe(()=>{ renderSaveState(); AlertEngine.onDataChange(); App.render(); if(CenterAlert.queue.length) CenterAlert.render(); });   // 데이터 변경 시 화면 자동 갱신
 window.addEventListener('hashchange',()=>App.render());
@@ -3424,9 +3564,33 @@ const SystemNotify = {
 /* =========================================================
    [P] 테마 · 내 정보 · 사용 가이드 · 앱 설치
    ========================================================= */
+/* 알림 테스트 — 권한 확인 → 시스템 알림 + 소리 */
+const AlertTest = {
+  state(){
+    if(!SystemNotify.supported()) return ['err','이 브라우저는 시스템 알림을 지원하지 않아요. 화면 안 알림만 떠요.'];
+    const p=Notification.permission;
+    if(p==='granted') return ['ok','시스템 알림: 허용됨'];
+    if(p==='denied') return ['err','시스템 알림: 차단됨 — 주소창 왼쪽 자물쇠 아이콘 → 알림 → 허용으로 바꿔 주세요.'];
+    return ['wait','시스템 알림: 아직 허용하지 않음 — 테스트를 누르면 허용 여부를 물어봐요.'];
+  },
+  render(){ const el=document.getElementById('alertState'); if(!el) return; const [c,t]=this.state(); el.className='at-state '+c; el.textContent=t; },
+  async run(delay){
+    if(SystemNotify.supported() && Notification.permission==='default'){ try{ await Notification.requestPermission(); }catch(e){} this.render(); }
+    if(!SystemNotify.granted()){ this.render(); return toast('시스템 알림이 허용되지 않아 테스트할 수 없어요. 허용한 뒤 다시 눌러 주세요.'); }
+    const fire=()=>{ Sound.play(); SystemNotify.show('알림 테스트','이 알림이 보이면 마감 알림도 정상으로 와요.'); };
+    if(!delay){ fire(); return toast('테스트 알림을 보냈어요. 화면 오른쪽 아래(휴대폰은 알림창)를 확인해 주세요.'); }
+    toast(`${delay}초 뒤에 테스트 알림이 와요. 지금 창을 최소화해 보세요.`,{ duration:5000 });
+    setTimeout(fire, delay*1000);
+  }
+};
+document.getElementById('alertTest').addEventListener('click',e=>{ const b=e.target.closest('[data-atest]'); if(b) AlertTest.run(Number(b.dataset.atest)); });
+document.getElementById('alertTestBtn').addEventListener('click',()=>{ Tools.close(); Settings.open(); setTimeout(()=>document.getElementById('alertTest').scrollIntoView({ block:'center' }),80); });
+document.getElementById('appVer').textContent=`MY TASK ${APP_VERSION}`;
+document.getElementById('setVer').textContent=`MY TASK 버전 ${APP_VERSION}`;
+
 /* 왼쪽 아래 '백업 · 동기화 · 내보내기' 도구 모음 (접이식) */
 const Tools = {
-  toggle(open){ const p=document.getElementById('toolsPanel'), b=document.getElementById('toolsToggle'); const on = open ?? !p.classList.contains('open'); p.classList.toggle('open',on); b.setAttribute('aria-expanded',String(on)); },
+  toggle(open){ const p=document.getElementById('toolsPanel'), b=document.getElementById('toolsToggle'); const on = open ?? !p.classList.contains('open'); if(on) BackupInfo.render(); p.classList.toggle('open',on); b.setAttribute('aria-expanded',String(on)); },
   close(){ this.toggle(false); }
 };
 const Theme = {
@@ -3472,7 +3636,7 @@ const Settings = {
     f.querySelector(`[name=sound][value=${Prefs.get('sound')?'on':'off'}]`).checked=true;
     f.noteFont.innerHTML=Object.entries(NOTE_FONTS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
     f.noteFont.value=NOTE_FONTS[Prefs.get('noteFont')]?Prefs.get('noteFont'):'default'; this.preview();
-    f.name.classList.remove('invalid'); Cloud.renderBox(); this.el.classList.add('open'); App.closeSidebar();
+    f.name.classList.remove('invalid'); Cloud.renderBox(); AlertTest.render(); this.el.classList.add('open'); App.closeSidebar();
   },
   close(){ this.el.classList.remove('open'); },
   preview(){ const k=this.form.noteFont.value; NoteFont.load(k); const el=document.getElementById('nfPreview'); el.style.fontFamily=NoteFont.css(k); el.style.fontSize=(14*NOTE_FONTS[k].scale)+'px'; },
@@ -3551,7 +3715,7 @@ if(Prefs.get('cloudUid') && Cloud.available()){
 hydrateIcons();
 Theme.apply();
 renderProfile();
-renderSaveState();
+renderSaveState(); BackupInfo.render();
 App.render();
 AlertEngine.start();
 if(!Prefs.get('onboarded')) Guide.open();

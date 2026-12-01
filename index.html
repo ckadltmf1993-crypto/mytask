@@ -635,6 +635,18 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .nav{padding:10px 12px}
 .nav-item{padding:8px 12px}
 .nav-label{padding:10px 12px 4px}
+/* 완료 업무 날짜별 구분 */
+.tasks tr.done-sep td{padding:9px 14px}
+.done-sep .ds-label{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.done-sep .ds-label svg{width:14px;height:14px;color:var(--green)}
+.done-sep .ds-cnt{margin-left:8px;font-weight:500;color:var(--text-3)}
+.tasks tr.done-sep.ds-toggle{cursor:pointer}
+.tasks tr.done-sep.ds-toggle:hover td{background:var(--gray-soft)}
+.ds-chev{display:inline-grid;transition:transform .15s}
+.ds-chev svg{width:13px!important;height:13px!important;color:var(--text-3)!important}
+.done-sep:not(.ds-shut) .ds-chev{transform:rotate(90deg)}
+.tasks tr.done-sep.ds-old td{background:var(--gray-soft)}
+.done-sep.ds-old .ds-cnt{color:var(--primary);font-weight:600}
 /* v13: 버전 · 휴지통 · 백업 안내 · 알림 테스트 · 반복 종료일 */
 .tp-ver{font-size:10.5px;color:#6f7f9c;margin:10px 2px 0}
 .set-ver{font-size:11.5px;color:var(--text-3);margin-top:14px}
@@ -1471,7 +1483,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v13';
+const APP_VERSION = 'v15';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -1972,8 +1984,24 @@ const UI = {
   checkRow(t){ return this.detailRow(t); },
   expanded:new Set(),
 
-  taskTable(list,{ empty='표시할 업무가 없습니다.', sort=null }={}){
+  /* 완료 업무를 '완료한 날짜'별로 묶을 때의 제목 */
+  doneLabel(iso){
+    if(!iso) return '완료 날짜 기록 없음';
+    const n=DateUtil.diffFromToday(iso), d=DateUtil.parse(iso);
+    const day=`${d.getFullYear()!==DateUtil.today().getFullYear()?d.getFullYear()+'/':''}${Postpone.fmt(iso)}`;
+    return n===0 ? `오늘 완료 · ${day}` : n===-1 ? `어제 완료 · ${day}` : `${day} 완료`;
+  },
+  showOldDone:false,                        // 일주일 지난 완료 업무 펼침 여부 (기본 접힘)
+  doneOld(k){ return !k || DateUtil.diffFromToday(k) <= -7; },
+  taskTable(list,{ empty='표시할 업무가 없습니다.', sort=null, groupDone=true, collapseOld=true }={}){
     if(!list.length) return `<div class="empty">${icon('inbox')}<div>${empty}</div></div>`;
+    /* 아래쪽 완료 업무는 완료한 날짜(최근 날짜 먼저)별로 나눠 보여 줌 */
+    const fd0=list.findIndex(t=>t.status==='done');
+    const grouping = groupDone && fd0>=0 && list.slice(fd0).every(t=>t.status==='done');
+    if(grouping){
+      const done=list.slice(fd0).sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||'') || DateUtil.dueAt(b)-DateUtil.dueAt(a));
+      list=[...list.slice(0,fd0), ...done];
+    }
     const [sk,sd]=(sort||'').split(':');
     const th=(label,key,style='')=>{
       if(!sort || !key) return `<th${style?` style="${style}"`:''}>${label}</th>`;
@@ -2004,9 +2032,27 @@ const UI = {
         </div></td>
       </tr>${this.detailRow(t)}`;
     });
-    /* 진행 중 업무와 완료 업무 사이에 구분선 */
+    /* 진행 중 업무와 완료 업무 사이에 구분선 — 날짜별로 나누거나(기본), 다른 정렬을 골랐으면 한 줄로 */
     const firstDone=list.findIndex(t=>t.status==='done');
-    if(firstDone>0 && list.slice(firstDone).every(t=>t.status==='done'))
+    if(grouping){
+      const cnt={}; list.slice(firstDone).forEach(t=>{ const k=t.completedAt||''; cnt[k]=(cnt[k]||0)+1; });
+      const out=rows.slice(0,firstDone);
+      const oldN=collapseOld ? list.slice(firstDone).filter(t=>this.doneOld(t.completedAt)).length : 0;
+      const shut=oldN && !this.showOldDone;
+      let oldHead=false;
+      for(let i=firstDone;i<list.length;i++){
+        const k=list[i].completedAt||'', first=i===firstDone || (list[i-1].completedAt||'')!==k, old=oldN && this.doneOld(k);
+        if(old && !oldHead){   // 일주일 지난 완료 업무는 한 줄로 접어 둠
+          oldHead=true;
+          out.push(`<tr class="done-sep ds-toggle ds-old ${shut?'ds-shut':''}" data-action="donegroup" data-hidden="${shut?oldN:0}" title="${shut?'눌러서 펼치기':'눌러서 접기'}"><td colspan="6"><span class="ds-label"><span class="ds-chev">${icon('chevR')}</span>일주일 지난 완료 업무</span><span class="ds-cnt">${oldN}건 · ${shut?'펼치기':'접기'}</span></td></tr>`);
+        }
+        if(old && shut) continue;
+        if(first) out.push(`<tr class="done-sep" data-done-date="${k}"><td colspan="6"><span class="ds-label">${icon('done')}${this.doneLabel(k)}</span><span class="ds-cnt">${cnt[k]}건</span></td></tr>`);
+        out.push(rows[i]);
+      }
+      rows.length=0; rows.push(...out);
+    }
+    else if(firstDone>0 && list.slice(firstDone).every(t=>t.status==='done'))
       rows.splice(firstDone,0,`<tr class="done-sep"><td colspan="6">완료된 업무 ${list.length-firstDone}건</td></tr>`);
     return `<div class="table-wrap"><table class="tasks">
       <colgroup><col><col class="c-due"><col class="c-cat"><col class="c-pri"><col class="c-st"><col class="c-act"></colgroup>
@@ -2218,7 +2264,7 @@ const VIEWS = {
       </div>
       ${cfg.fixedStatus?'':UI.quickAdd()}
       ${UI.toolbar(st,{ showStatus:!cfg.fixedStatus })}
-      <div data-list>${UI.taskTable(list,{ empty:cfg.empty, sort:st.sort })}</div>
+      <div data-list>${UI.taskTable(list,{ empty:cfg.empty, sort:st.sort, groupDone:st.sort===(cfg.defaultSort||'due:asc'), collapseOld:!(st.keyword||'').trim() })}</div>
     </div>`;
   },
   all(){ return this._list('all'); },
@@ -2466,12 +2512,13 @@ const App = {
   /* 목록 화면에서 필터만 바꿀 때 목록 영역만 다시 그림 (입력 포커스 유지) */
   refreshList(){
     const v=this.current; if(!LIST_VIEWS[v]) return;
-    document.querySelector('[data-list]').innerHTML=UI.taskTable(listFor(v),{ empty:'검색 조건에 맞는 업무가 없습니다.', sort:listState[v].sort });
+    document.querySelector('[data-list]').innerHTML=UI.taskTable(listFor(v),{ empty:'검색 조건에 맞는 업무가 없습니다.', sort:listState[v].sort, groupDone:listState[v].sort===(LIST_VIEWS[v].defaultSort||'due:asc'), collapseOld:!(listState[v].keyword||'').trim() });
     this.updateCount();
   },
   updateCount(){
     const el=document.getElementById('resultCount');
-    if(el) el.textContent=`총 ${document.querySelectorAll('table.tasks tbody tr[data-id]').length}건`;
+    const hidden=[...document.querySelectorAll('#view tr.done-sep[data-hidden]')].reduce((a,e)=>a+Number(e.dataset.hidden||0),0);
+    if(el) el.textContent=`총 ${document.querySelectorAll('table.tasks tbody tr[data-id]').length+hidden}건${hidden?` (지난 완료 ${hidden}건 접힘)`:''}`;
   },
   openSidebar(){ sidebar.classList.add('open'); backdrop.classList.add('open'); },
   closeSidebar(){ sidebar.classList.remove('open'); backdrop.classList.remove('open'); }
@@ -2764,6 +2811,7 @@ document.addEventListener('click',e=>{
     case 'toggle': completeWithToast(id); break;
     case 'clexpand': case 'rowexpand': UI.expanded.has(id) ? UI.expanded.delete(id) : UI.expanded.add(id); App.render(); break;
     case 'backdash': App.back('dashboard'); break;
+    case 'donegroup': UI.showOldDone=!UI.showOldDone; if(LIST_VIEWS[App.current]) App.refreshList(); else App.render(); break;
     case 'tools': Tools.toggle(); break;
     case 'clcheck': {
       e.preventDefault();

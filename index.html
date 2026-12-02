@@ -632,9 +632,9 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .note-body-input{width:100%;min-height:300px;max-height:56vh;overflow-y:auto;border:none;outline:none;background:transparent;font-size:14.5px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word;cursor:text}
 .note-body-input.is-empty::before{content:attr(data-placeholder);color:var(--text-3);pointer-events:none;position:absolute}
 .note-body-input b,.note-body-input strong,.note-body b{font-weight:700;color:inherit}
-.nav{padding:10px 12px}
-.nav-item{padding:8px 12px}
-.nav-label{padding:10px 12px 4px}
+.nav{padding:8px 12px}
+.nav-item{padding:7px 12px}
+.nav-label{padding:8px 12px 3px}
 /* 완료 업무 날짜별 구분 */
 .tasks tr.done-sep td{padding:9px 14px}
 .done-sep .ds-label{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
@@ -647,6 +647,38 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .done-sep:not(.ds-shut) .ds-chev{transform:rotate(90deg)}
 .tasks tr.done-sep.ds-old td{background:var(--gray-soft)}
 .done-sep.ds-old .ds-cnt{color:var(--primary);font-weight:600}
+/* 오늘 완료 · 오늘 회의 · 회의 일정 */
+.cnt-green,.cnt-blue{font-size:12px;font-weight:700;border-radius:10px;padding:0 7px;line-height:20px}
+.cnt-green{background:var(--green-soft);color:var(--green)} .cnt-blue{background:var(--primary-soft);color:var(--primary)}
+.done-today-card .card-title svg{width:16px;height:16px;color:var(--green)}
+.meet-card .card-title svg{width:16px;height:16px;color:var(--primary)}
+.mt-list{list-style:none}
+.mt-item{display:flex;gap:12px;align-items:flex-start;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+.mt-item:hover{background:var(--surface-2)}
+.mt-list:last-child .mt-item:last-child{border-bottom:none}
+.mt-time{width:52px;flex-shrink:0;display:flex;flex-direction:column;line-height:1.3}
+.mt-time b{font-size:14px;font-weight:700;color:var(--primary)}
+.mt-time b em{display:block;font-style:normal;font-size:11px;color:var(--text-3);font-weight:600}
+.mt-time small{font-size:11.5px;color:var(--text-3)}
+.mt-body{flex:1;min-width:0}
+.mt-title{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap;word-break:break-word}
+.mt-place{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--text-3);margin-top:3px}
+.mt-place svg{width:12px;height:12px;flex-shrink:0}
+.mt-memo{font-size:12px;color:var(--text-2);margin-top:4px;white-space:pre-wrap}
+.mt-now{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border-radius:9px;padding:0 7px;line-height:18px}
+.mt-item.now{background:var(--primary-soft)}
+.mt-item.past .mt-title,.mt-item.past .mt-time b{color:var(--text-3)}
+.mt-item.past .mt-title{text-decoration:line-through}
+.mt-del{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:var(--text-3);flex-shrink:0}
+.mt-del:hover{background:var(--red-soft);color:var(--red)}
+.mt-del svg{width:15px;height:15px}
+.mt-foot{padding:8px 16px;border-top:1px solid var(--border);text-align:right}
+.mt-day{padding:10px 20px;background:var(--surface-2);border-bottom:1px solid var(--border);font-size:12.5px;font-weight:700;color:var(--text-2)}
+.mt-day span{font-weight:500;color:var(--text-3);margin-left:4px}
+.mt-past{cursor:pointer;display:flex;align-items:center;gap:6px}
+.mt-past svg{width:13px;height:13px}
+.meet-del{color:var(--red)}
+.meet-card .card-header .btn svg{width:14px;height:14px}
 /* v13: 버전 · 휴지통 · 백업 안내 · 알림 테스트 · 반복 종료일 */
 .tp-ver{font-size:10.5px;color:#6f7f9c;margin:10px 2px 0}
 .set-ver{font-size:11.5px;color:var(--text-3);margin-top:14px}
@@ -1471,6 +1503,51 @@ tr:hover .xp-ic{opacity:1}
   </div>
 </div>
 
+<!-- ===================== 회의 등록 / 수정 ===================== -->
+<div class="overlay" id="meetModal">
+  <form class="modal" id="meetForm" style="max-width:520px" novalidate>
+    <div class="modal-header">
+      <h3 id="meetTitle">회의 등록</h3>
+      <button type="button" class="icon-btn" data-meet-close aria-label="닫기"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" name="id">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="m-title">회의 내용<span class="req">*</span></label>
+          <input class="input" id="m-title" name="title" placeholder="예) 주간 업무 회의, 협력사 미팅" maxlength="80">
+        </div>
+        <div class="form-group full">
+          <label for="m-date">날짜<span class="req">*</span></label>
+          <input class="input" type="date" id="m-date" name="date">
+        </div>
+        <div class="form-group">
+          <label for="m-start">시작 시간<span class="req">*</span></label>
+          <input class="input" type="time" id="m-start" name="start">
+        </div>
+        <div class="form-group">
+          <label for="m-end">종료 시간</label>
+          <input class="input" type="time" id="m-end" name="end">
+        </div>
+        <div class="form-group full">
+          <label for="m-place">회의실 · 장소</label>
+          <input class="input" id="m-place" name="place" placeholder="예) 본사 3층 대회의실, 온라인(Teams)" maxlength="60">
+        </div>
+        <div class="form-group full">
+          <label for="m-memo">메모</label>
+          <textarea class="input" id="m-memo" name="memo" placeholder="안건, 준비물, 참석자 등 (선택)" style="min-height:80px"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline meet-del" id="meetDel">삭제</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-outline" data-meet-close>취소</button>
+      <button type="submit" class="btn btn-primary" id="meetSubmit">등록하기</button>
+    </div>
+  </form>
+</div>
+
 <!-- ===================== 화면 가운데 마감 알림창 ===================== -->
 <div class="center-alert" id="centerAlert" role="alertdialog" aria-modal="true">
   <div class="ca-box" id="caBox"></div>
@@ -1483,7 +1560,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v15';
+const APP_VERSION = 'v16';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -1525,6 +1602,9 @@ const ICONS = {
   report:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
   copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   postpone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M10 16h6M14 13.5l2.5 2.5-2.5 2.5"/></svg>',
+  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  mapPin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+  upcoming:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M10 15h4l-2-2m2 2-2 2"/></svg>',
   inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>'
 };
 const icon = name => ICONS[name] || '';
@@ -1738,6 +1818,49 @@ const NoteStore = {
 };
 NoteStore.init();
 
+/* 회의 일정 — 업무와 따로 저장 (users/{uid}/meetings). 이전 버전 화면은 이 데이터를 읽지 않으므로 서로 영향 없음 */
+const MeetingStore = {
+  _items:[], _listeners:[], mode:'local', uid:null, KEY:'mytask.meetings.v1',
+  _key(){ return this.mode==='cloud' ? 'mytask.cloudmeet.'+this.uid : this.KEY; },
+  _load(key=this._key()){ try{ const d=JSON.parse(localStorage.getItem(key)||'null'); return Array.isArray(d)?d:null; }catch(e){ return null; } },
+  _save(){ try{ localStorage.setItem(this._key(), JSON.stringify(this._items)); }catch(e){} },
+  init(){ this._items=this._load()||[]; },
+  newId(){ let id; do{ id=Date.now()*1000+Math.floor(Math.random()*1000); }while(this._items.some(n=>n.id===id)); return id; },
+  getAll(){ return [...this._items]; },
+  get(id){ return this._items.find(n=>n.id===id); },
+  sorted(list=this._items){ return [...list].sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||''))); },
+  onDate(iso){ return this.sorted(this._items.filter(m=>m.date===iso)); },
+  add(data){ const now=new Date().toISOString(); const m={ title:'', date:DateUtil.toISO(DateUtil.today()), start:'', end:'', place:'', memo:'', ...data, id:this.newId(), createdAt:now, updatedAt:now }; this._items.push(m); Cloud.saveMeeting(m); this._emit(); return m; },
+  update(id,data){ const i=this._items.findIndex(n=>n.id===id); if(i<0) return; this._items[i]={ ...this._items[i], ...data, updatedAt:new Date().toISOString() }; Cloud.saveMeeting(this._items[i]); this._emit(); },
+  remove(id){ this._items=this._items.filter(n=>n.id!==id); Cloud.removeMeeting(id); this._emit(); },
+  restore(m){ if(this.get(m.id)) return; this._items.push(m); Cloud.saveMeeting(m); this._emit(); },
+  importAll(list){ if(this.mode==='cloud') Cloud.replaceMeetings(this._items,list); this._items=list; this._emit(); },
+  localItems(){ return this.mode==='local' ? this.getAll() : (this._load(this.KEY)||[]); },
+  enterCloud(uid){ this.mode='cloud'; this.uid=uid; this._items=this._load()||[]; this._notify(); },
+  exitCloud(){ this.mode='local'; this.uid=null; this._items=this._load()||[]; this._notify(); },
+  applyRemote(list){
+    const norm=a=>JSON.stringify([...a].sort((x,y)=>String(x.id).localeCompare(String(y.id))));
+    if(norm(list)===norm(this._items)) return;
+    this._items=list; this._save(); this._notify();
+  },
+  /* 지금 진행 중 / 끝남 */
+  state(m){
+    const today=DateUtil.toISO(DateUtil.today()); if(m.date<today) return 'past'; if(m.date>today) return 'future';
+    const now=new Date(), cur=now.getHours()*60+now.getMinutes(), mm=t=>{ const [h,mi]=String(t).split(':').map(Number); return h*60+mi; };
+    if(!m.start) return 'future';
+    const st=mm(m.start), en=m.end ? mm(m.end) : st+60;      // 종료 시간이 없으면 1시간으로 봄
+    if(cur>=en) return 'past'; if(cur>=st) return 'now'; return 'future';
+  },
+  subscribe(fn){ this._listeners.push(fn); },
+  _emit(){ this._save(); this._notify(); },
+  _notify(){ this._listeners.forEach(fn=>fn()); }
+};
+MeetingStore.init();
+/* 다가오는 업무: 내일부터 N일 이내 마감, 미완료 (☀ 오늘 할 일로 지정한 업무 제외) */
+const Upcoming = {
+  list(days=7){ return TaskUtil.sortByDue(TaskStore.query({excludeDone:true})).filter(t=>{ const n=DateUtil.diffFromToday(t.dueDate); return n>=1 && n<=days && !Today.isPinned(t); }); }
+};
+
 /* ---------------------------------------------------------
    사용자 설정 (알림음, 읽은 알림) — localStorage 저장
    --------------------------------------------------------- */
@@ -1901,12 +2024,14 @@ TaskStore.init(()=>[
 const MENU = [
   { id:'dashboard', label:'대시보드',  icon:'dashboard', group:'홈' },
   { id:'today',     label:'오늘 할 일', icon:'sun',      group:'홈', count:()=>Today.open().length },
+  { id:'upcoming',  label:'다가오는 업무', icon:'upcoming', group:'홈', count:()=>Upcoming.list(7).length },
   { id:'overdue',   label:'지연 업무', icon:'alert',     group:'홈', count:()=>Late.list().length, alert:true },
   { id:'all',       label:'전체 업무', icon:'list',      group:'업무 목록', count:()=>TaskStore.query({excludeDone:true}).length },
   { id:'company',   label:'회사 업무', icon:'briefcase', group:'업무 목록', count:()=>TaskStore.query({category:'company',excludeDone:true}).length },
   { id:'personal',  label:'개인 일정', icon:'user',      group:'업무 목록', count:()=>TaskStore.query({category:'personal',excludeDone:true}).length },
   { id:'completed', label:'완료 업무', icon:'done',      group:'업무 목록', count:()=>TaskStore.query({status:'done'}).length },
   { id:'calendar',  label:'캘린더',    icon:'calendar',  group:'일정 보기' },
+  { id:'meetings',  label:'회의 일정', icon:'users',     group:'일정 보기', count:()=>MeetingStore.onDate(DateUtil.toISO(DateUtil.today())).length },
   { id:'kanban',    label:'칸반 보드', icon:'columns',   group:'일정 보기' },
   { id:'report',    label:'주간 리포트', icon:'report',  group:'일정 보기' },
   { id:'notes',     label:'메모장',    icon:'note',      group:'기타', count:()=>NoteStore.getAll().length },
@@ -2102,7 +2227,7 @@ const VIEWS = {
   _todayCard(){
     const open=Today.open(), due=Today.due(), pinned=Today.pinned(), done=Today.done();
     const tile=(f,label,n,main)=>`<button class="t-tile ${main?'t-main':''}" data-action="gotoday" data-f="${f}" title="${label} 목록 보기"><span>${label}</span><b>${n}</b></button>`;
-    const list=[...open.slice(0,8), ...done];
+    const list=open.slice(0,8);
     return `<section class="card today-card">
       <div class="card-header">
         <div class="card-title">${icon('sun')}오늘 할 일 <span class="sub">${Today.label()}</span></div>
@@ -2115,8 +2240,31 @@ const VIEWS = {
       </div>
       ${UI.quickAdd()}
       ${list.length ? UI.taskTable(list) + (open.length>8?`<div class="kb-more">외 ${open.length-8}건 더 있어요 · <button class="link-btn" data-action="gotoday" data-f="">오늘 할 일 전체 보기 →</button></div>`:'')
-        : `<div class="t-empty"><b>오늘 처리할 업무가 없어요</b>업무 이름 오른쪽의 ☀ 버튼을 누르면 여기에 추가돼요.</div>`}
+        : `<div class="t-empty"><b>${done.length?'오늘 할 일을 모두 끝냈어요':'오늘 처리할 업무가 없어요'}</b>${done.length?'완료한 업무는 아래 \'오늘 완료\'에서 볼 수 있어요.':'업무 이름 오른쪽의 ☀ 버튼을 누르면 여기에 추가돼요.'}</div>`}
     </section>`;
+  },
+  /* 대시보드 '오늘 완료' — 오늘 할 일과 따로 */
+  _doneTodayCard(){
+    const done=Today.done();
+    return `<section class="card done-today-card">
+      <div class="card-header">
+        <div class="card-title">${icon('done')}오늘 완료 <span class="cnt-green">${done.length}</span></div>
+        ${done.length?`<button class="link-btn" data-action="gotoday" data-f="done">모두 보기 →</button>`:''}
+      </div>
+      ${done.length?UI.taskTable(done,{ groupDone:false }):`<div class="t-empty">아직 오늘 완료한 업무가 없어요.</div>`}
+    </section>`;
+  },
+  /* 대시보드 '오늘 회의' */
+  _meetCard(){
+    const list=MeetingStore.onDate(DateUtil.toISO(DateUtil.today()));
+    return `<div class="card meet-card">
+      <div class="card-header">
+        <div class="card-title">${icon('users')}오늘 회의 <span class="cnt-blue">${list.length}</span></div>
+        <button class="btn btn-outline btn-sm" data-action="newmeet">${icon('plus')}회의 등록</button>
+      </div>
+      ${list.length?`<ul class="mt-list">${list.map(m=>meetItem(m)).join('')}</ul>`:`<div class="t-empty">오늘 예정된 회의가 없어요.</div>`}
+      ${MeetingStore.getAll().length?`<div class="mt-foot"><button class="link-btn" data-goto="meetings">회의 일정 전체 보기 →</button></div>`:''}
+    </div>`;
   },
   _lateBanner(){ const n=Late.list().length; return n?`<div class="late-banner">${icon('alert')}마감이 지난 지연 업무가 ${n}건 있어요.<button data-goto="overdue">지연 업무 보기</button></div>`:''; },
   /* 대시보드 '지연 업무' (있을 때만) */
@@ -2145,6 +2293,35 @@ const VIEWS = {
       <div class="card-header"><div class="card-title"><span class="star-inline">★</span>중요 업무 <span class="badge no-dot b-todo">${list.length}</span></div>${list.length?`<button class="link-btn" data-action="gostar">모두 보기 →</button>`:''}</div>
       ${list.length?`<ul class="star-list">${list.slice(0,5).map(t=>`<li data-action="edit" data-id="${t.id}"><span class="st-t">${UI.esc(t.title)}</span>${UI.catBadge(t.category)}<span class="st-d">${UI.due(t)}</span></li>`).join('')}</ul>`
         :`<div class="t-empty">업무의 ☆ 버튼을 누르면 중요 업무로 모여요.</div>`}
+    </div>`;
+  },
+
+  /* '다가오는 업무' 화면 */
+  upcoming(){
+    const days=listState.upDays||7, list=Upcoming.list(days);
+    return `<div class="card">
+      <div class="card-header">
+        <div class="card-title">${icon('upcoming')}다가오는 업무 <span class="sub">내일부터 ${days}일 이내 마감 · 미완료 ${list.length}건 · 마감일 빠른 순</span></div>
+        <div class="seg-chips">${[7,14,30].map(d=>`<button class="${days===d?'on':''}" data-action="updays" data-d="${d}">${d}일</button>`).join('')}</div>
+      </div>
+      ${UI.taskTable(list,{ empty:`내일부터 ${days}일 이내에 마감되는 업무가 없습니다.` })}
+    </div>`;
+  },
+  /* '회의 일정' 화면 */
+  meetings(){
+    const today=DateUtil.toISO(DateUtil.today()), all=MeetingStore.sorted();
+    const next=all.filter(m=>m.date>=today), past=all.filter(m=>m.date<today).reverse();
+    const byDate={}; next.forEach(m=>(byDate[m.date] ||= []).push(m));
+    const head=iso=>{ const n=DateUtil.diffFromToday(iso); return `${n===0?'오늘 · ':n===1?'내일 · ':''}${Postpone.fmt(iso)}`; };
+    return `<div class="card">
+      <div class="card-header">
+        <div class="card-title">${icon('users')}회의 일정 <span class="sub">예정 ${next.length}건 · 업무 목록과 따로 관리돼요</span></div>
+        <button class="btn btn-primary btn-sm" data-action="newmeet">${icon('plus')}회의 등록</button>
+      </div>
+      ${next.length?Object.keys(byDate).map(d=>`<div class="mt-day">${head(d)} <span>${byDate[d].length}건</span></div><ul class="mt-list">${byDate[d].map(m=>meetItem(m,{ actions:true })).join('')}</ul>`).join('')
+        :`<div class="empty">${icon('users')}<div>예정된 회의가 없어요. '회의 등록'으로 회의 시간과 회의실을 적어 두세요.</div></div>`}
+      ${past.length?`<div class="mt-day mt-past" data-action="pastmeet" role="button">${icon('chevR')}지난 회의 <span>${past.length}건 · ${listState.pastMeet?'접기':'펼치기'}</span></div>
+        ${listState.pastMeet?`<ul class="mt-list">${past.map(m=>meetItem({ ...m, title:m.title },{ actions:true }).replace('<b>',`<b><em>${Postpone.fmt(m.date)}</em>`)).join('')}</ul>`:''}`:''}
     </div>`;
   },
 
@@ -2178,11 +2355,11 @@ const VIEWS = {
     const s=TaskUtil.stats();
     const rate = s.total ? Math.round(s.done/s.total*100) : 0;
     /* 다가오는 업무: 내일부터 7일 이내 마감 (오늘 업무는 위 '오늘 할 일'에, 지연은 오른쪽에 표시) */
-    const upcoming = TaskUtil.sortByDue(TaskStore.query({excludeDone:true})).filter(t=>{ const n=DateUtil.diffFromToday(t.dueDate); return n>=1 && n<=7 && !Today.isPinned(t); }).slice(0,8);
+    const upcoming = Upcoming.list(7);
     const urgent = TaskUtil.sortByDue(TaskStore.getAll().filter(t=>TaskUtil.dueState(t)==='soon'));
     const cat = c => { const all=TaskStore.query({category:c}); const d=all.filter(t=>t.status==='done').length; return { all:all.length, done:d, pct: all.length?Math.round(d/all.length*100):0 }; };
     const cc=cat('company'), pc=cat('personal'), late=Late.list().length;
-    const sum=[[`오늘 할 일 <b>${Today.open().length}</b>건`,'today'],[`마감 임박 <b class="c-orange">${urgent.length}</b>건`,null],[`지연 <b class="${late?'c-red':''}">${late}</b>건`,'overdue']];
+    const sum=[[`오늘 할 일 <b>${Today.open().length}</b>건`,'today'],[`다가오는 업무 <b>${upcoming.length}</b>건`,'upcoming'],[`마감 임박 <b class="c-orange">${urgent.length}</b>건`,null],[`지연 <b class="${late?'c-red':''}">${late}</b>건`,'overdue']];
 
     return `
     ${TaskStore.hasSamples()?`<div class="sample-banner">${icon('info')}<span>지금 보이는 업무 중 일부는 <b>예시 데이터</b>입니다. 직접 수정한 업무는 남고 나머지 예시만 지울 수 있습니다.</span><button class="btn btn-outline btn-sm" data-action="clearsamples">예시 데이터 지우기</button></div>`:''}
@@ -2196,13 +2373,7 @@ const VIEWS = {
     <section class="dash-main">
       <div class="dash-col">
         ${VIEWS._todayCard()}
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">다가오는 업무 <span class="sub">내일부터 7일 이내 마감 · 미완료</span></div>
-            <button class="link-btn" data-goto="all">전체 업무 보기 →</button>
-          </div>
-          ${UI.taskTable(upcoming,{empty:'내일부터 7일 이내에 마감되는 업무가 없습니다.'})}
-        </div>
+        ${VIEWS._doneTodayCard()}
       </div>
 
       <div class="side-stack">
@@ -2223,7 +2394,7 @@ const VIEWS = {
         </div>
 
         ${VIEWS._lateCard()}
-        ${VIEWS._starCard()}
+        ${VIEWS._meetCard()}
 
         <div class="card">
           <div class="card-header"><div class="card-title">업무 현황</div><span class="sub">전체 ${s.total}건 · 완료율 ${rate}%</span></div>
@@ -2414,13 +2585,13 @@ const VIEWS = {
     const left=iso=>Math.max(0,Trash.DAYS-Math.floor((Date.now()-new Date(iso).getTime())/864e5));
     return `<div class="card">
       <div class="card-header">
-        <div class="card-title">${icon('trash')}휴지통 <span class="sub">삭제한 업무·메모를 ${Trash.DAYS}일 동안 보관해요 · 이 기기에만 보관</span></div>
+        <div class="card-title">${icon('trash')}휴지통 <span class="sub">삭제한 업무·메모·회의를 ${Trash.DAYS}일 동안 보관해요 · 이 기기에만 보관</span></div>
         ${list.length?`<button class="btn btn-outline btn-sm" data-action="trashempty">휴지통 비우기</button>`:''}
       </div>
       ${list.length?`<ul class="trash-list">${list.map(x=>`<li>
-        <span class="badge no-dot ${x.kind==='task'?'b-company':'b-personal'}">${x.kind==='task'?'업무':'메모'}</span>
+        <span class="badge no-dot ${x.kind==='task'?'b-company':x.kind==='meeting'?'b-done':'b-personal'}">${Trash.kindLabel(x)}</span>
         <div class="tr-body"><div class="tr-title">${UI.esc(Trash.title(x))}</div>
-          <div class="tr-meta">${x.kind==='task'?`${LABELS.category[x.item.category]||''} · 마감 ${DateUtil.short(x.item.dueDate)} · `:''}삭제 ${d(x.deletedAt)} · ${left(x.deletedAt)}일 뒤 자동 삭제</div></div>
+          <div class="tr-meta">${x.kind==='task'?`${LABELS.category[x.item.category]||''} · 마감 ${DateUtil.short(x.item.dueDate)} · `:x.kind==='meeting'?`${Postpone.fmt(x.item.date)} ${x.item.start||''}${x.item.place?' · '+UI.esc(x.item.place):''} · `:''}삭제 ${d(x.deletedAt)} · ${left(x.deletedAt)}일 뒤 자동 삭제</div></div>
         <button class="btn btn-outline btn-sm" data-action="trashrestore" data-tid="${UI.esc(x.tid)}">되살리기</button>
         <button class="btn btn-sm tr-del" data-action="trashpurge" data-tid="${UI.esc(x.tid)}">완전히 삭제</button>
       </li>`).join('')}</ul>`
@@ -2713,15 +2884,65 @@ const Trash = {
   restore(tid){
     const x=this.get(tid); if(!x) return;
     if(x.kind==='task'){ if(!TaskStore.get(x.item.id)){ AlertEngine.suppress=true; TaskStore.restore(x.item,TaskStore.getAll().length); AlertEngine.suppress=false; } }
+    else if(x.kind==='meeting') MeetingStore.restore(x.item);
     else if(!NoteStore.get(x.item.id)) NoteStore.restore(x.item);
     this.drop(tid); App.render();
-    toast(`"${this.title(x)}" ${x.kind==='task'?'업무':'메모'}를 되살렸습니다.`);
+    toast(`"${this.title(x)}" ${Trash.kindLabel(x)}을(를) 되살렸습니다.`);
   },
   purge(tid){ const x=this.get(tid); if(!x) return; if(!window.confirm(`"${this.title(x)}"을(를) 완전히 삭제할까요?\n완전히 삭제하면 되살릴 수 없어요.`)) return; this.drop(tid); App.render(); toast('완전히 삭제했습니다.'); },
   empty(){ if(!this.items.length) return; if(!window.confirm(`휴지통의 ${this.items.length}개를 모두 완전히 삭제할까요?\n완전히 삭제하면 되살릴 수 없어요.`)) return; this.items=[]; this.save(); App.render(); toast('휴지통을 비웠습니다.'); },
-  title(x){ return x.kind==='task' ? (x.item.title||'제목 없음') : (x.item.title || (x.item.body||'').split('\n')[0].slice(0,40) || '제목 없는 메모'); }
+  kindLabel(x){ return { task:'업무', note:'메모', meeting:'회의' }[x.kind]||''; },
+  title(x){ return x.kind==='task' || x.kind==='meeting' ? (x.item.title||'제목 없음') : (x.item.title || (x.item.body||'').split('\n')[0].slice(0,40) || '제목 없는 메모'); }
 };
 Trash.load();
+
+/* 회의 등록 · 수정 */
+const MeetModal = {
+  el:document.getElementById('meetModal'), form:document.getElementById('meetForm'),
+  open(m=null,preset={}){
+    const f=this.form; f.reset(); f.querySelectorAll('.invalid').forEach(x=>x.classList.remove('invalid'));
+    const d=m || { date:preset.date||DateUtil.toISO(DateUtil.today()), start:'', end:'', title:'', place:'', memo:'' };
+    f.id.value=m?m.id:''; f.title.value=d.title||''; f.date.value=d.date; f.start.value=d.start||''; f.end.value=d.end||''; f.place.value=d.place||''; f.memo.value=d.memo||'';
+    document.getElementById('meetTitle').textContent=m?'회의 수정':'회의 등록';
+    document.getElementById('meetSubmit').textContent=m?'수정 완료':'등록하기';
+    document.getElementById('meetDel').style.display=m?'':'none';
+    this.el.classList.add('open'); setTimeout(()=>f.title.focus(),50);
+  },
+  close(){ this.el.classList.remove('open'); },
+  submit(e){
+    e.preventDefault(); const f=this.form, v=k=>f[k].value.trim();
+    let ok=true; ['title','date','start'].forEach(k=>{ const bad=!v(k); f[k].classList.toggle('invalid',bad); if(bad) ok=false; });
+    if(!ok) return toast('회의 내용, 날짜, 시작 시간을 입력해 주세요.');
+    if(v('end') && v('end')<=v('start')){ f.end.classList.add('invalid'); return toast('종료 시간은 시작 시간보다 늦어야 해요.'); }
+    const data={ title:v('title'), date:v('date'), start:v('start'), end:v('end'), place:v('place'), memo:f.memo.value.trim() };
+    if(f.id.value){ MeetingStore.update(Number(f.id.value),data); toast('회의 일정을 수정했습니다.'); }
+    else { MeetingStore.add(data); toast(`"${data.title}" 회의를 ${Postpone.fmt(data.date)} ${data.start}에 등록했어요.`); }
+    this.close();
+  },
+  remove(id){
+    const m=MeetingStore.get(id); if(!m) return;
+    const tid=Trash.add('meeting',m); MeetingStore.remove(id); this.close();
+    toast(`"${m.title}" 회의를 휴지통으로 옮겼습니다.`,{ action:'되돌리기', onAction:()=>{ Trash.drop(tid); MeetingStore.restore(m); } });
+  }
+};
+MeetModal.form.addEventListener('submit',e=>MeetModal.submit(e));
+MeetModal.el.addEventListener('click',e=>{ if(e.target===MeetModal.el || e.target.closest('[data-meet-close]')) MeetModal.close(); });
+document.getElementById('meetDel').onclick=()=>MeetModal.remove(Number(MeetModal.form.id.value));
+MeetingStore.subscribe(()=>{ App.render(); });
+
+/* 회의 한 줄: 시간 · 회의 내용 · (작게) 회의실 */
+function meetItem(m,{ actions=false }={}){
+  const st=MeetingStore.state(m);
+  return `<li class="mt-item ${st}" data-action="editmeet" data-id="${m.id}" title="눌러서 수정">
+    <div class="mt-time"><b>${UI.esc(m.start||'--:--')}</b>${m.end?`<small>~${UI.esc(m.end)}</small>`:''}</div>
+    <div class="mt-body">
+      <div class="mt-title">${UI.esc(m.title)}${st==='now'?'<span class="mt-now">진행 중</span>':''}</div>
+      ${m.place?`<div class="mt-place">${icon('mapPin')}${UI.esc(m.place)}</div>`:''}
+      ${actions && m.memo?`<div class="mt-memo">${UI.esc(m.memo)}</div>`:''}
+    </div>
+    ${actions?`<button class="mt-del" data-action="delmeet" data-id="${m.id}" title="삭제">${icon('trash')}</button>`:''}
+  </li>`;
+}
 
 /* 빠른 등록 */
 const QuickAdd = {
@@ -2811,6 +3032,11 @@ document.addEventListener('click',e=>{
     case 'toggle': completeWithToast(id); break;
     case 'clexpand': case 'rowexpand': UI.expanded.has(id) ? UI.expanded.delete(id) : UI.expanded.add(id); App.render(); break;
     case 'backdash': App.back('dashboard'); break;
+    case 'newmeet': MeetModal.open(null,{ date:act.dataset.date }); break;
+    case 'editmeet': if(e.target.closest('[data-action="delmeet"]')) break; MeetModal.open(MeetingStore.get(id)); break;
+    case 'delmeet': MeetModal.remove(id); break;
+    case 'pastmeet': listState.pastMeet=!listState.pastMeet; App.render(); break;
+    case 'updays': listState.upDays=Number(act.dataset.d); App.render(); break;
     case 'donegroup': UI.showOldDone=!UI.showOldDone; if(LIST_VIEWS[App.current]) App.refreshList(); else App.render(); break;
     case 'tools': Tools.toggle(); break;
     case 'clcheck': {
@@ -2878,7 +3104,7 @@ document.getElementById('menuToggle').onclick=()=>App.openSidebar();
 backdrop.onclick=()=>App.closeSidebar();
 Modal.form.addEventListener('submit',e=>Modal.submit(e));
 Modal.el.addEventListener('click',e=>{ if(e.target===Modal.el || e.target.closest('[data-close]')) Modal.close(); });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ NoteEditor.close(); Modal.close(); App.closeSidebar(); document.getElementById('settingsModal').classList.remove('open'); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ NoteEditor.close(); Modal.close(); MeetModal.close(); App.closeSidebar(); document.getElementById('settingsModal').classList.remove('open'); } });
 
 Modal.form.alert.addEventListener('change',()=>Modal.toggleCustom());
 Modal.form.repeat.addEventListener('change',()=>Modal.toggleUntil());
@@ -3240,6 +3466,8 @@ const Cloud = {
   col(){ const { db, F }=this.fb; return F.collection(db,'users',this.user.uid,'tasks'); },
   refN(id){ const { db, F }=this.fb; return F.doc(db,'users',this.user.uid,'notes',String(id)); },
   colN(){ const { db, F }=this.fb; return F.collection(db,'users',this.user.uid,'notes'); },
+  refM(id){ const { db, F }=this.fb; return F.doc(db,'users',this.user.uid,'meetings',String(id)); },
+  colM(){ const { db, F }=this.fb; return F.collection(db,'users',this.user.uid,'meetings'); },
   clean(t){ const o={ ...t }; delete o.sample; Object.keys(o).forEach(k=>{ if(o[k]===undefined) delete o[k]; }); return o; },
 
   async start(u){
@@ -3260,10 +3488,14 @@ const Cloud = {
         if(lnotes.length && window.confirm(`이 기기에 있는 메모 ${lnotes.length}개도 계정에 합칠까요?`)){
           const b=F.writeBatch(db); lnotes.slice(0,450).forEach(n=>b.set(this.refN(n.id), this.clean(n))); await b.commit();
         }
+        const lmeet=MeetingStore.localItems();
+        if(lmeet.length && window.confirm(`이 기기에 있는 회의 일정 ${lmeet.length}건도 계정에 합칠까요?`)){
+          const b=F.writeBatch(db); lmeet.slice(0,450).forEach(m=>b.set(this.refM(m.id), this.clean(m))); await b.commit();
+        }
         Prefs.set('cloudUid',u.uid);
       }
       if(!Prefs.get('name') && u.displayName){ Prefs.set('name',u.displayName); renderProfile(); }
-      TaskStore.enterCloud(u.uid); NoteStore.enterCloud(u.uid);
+      TaskStore.enterCloud(u.uid); NoteStore.enterCloud(u.uid); MeetingStore.enterCloud(u.uid);
       await this.flush();
       this.unsub && this.unsub();
       this.unsub=F.onSnapshot(this.col(),{ includeMetadataChanges:true },snap=>{
@@ -3276,12 +3508,16 @@ const Cloud = {
       this.unsubN=F.onSnapshot(this.colN(),{ includeMetadataChanges:false },snap=>{
         NoteStore.applyRemote(snap.docs.map(d=>({ ...d.data(), id:Number(d.id) })));
       },err=>toast('메모 동기화 오류: '+(err.code||err.message)));
+      this.unsubM && this.unsubM();
+      this.unsubM=F.onSnapshot(this.colM(),{ includeMetadataChanges:false },snap=>{
+        MeetingStore.applyRemote(snap.docs.map(d=>({ ...d.data(), id:Number(d.id) })));
+      },err=>toast('회의 동기화 오류: '+(err.code||err.message)));
       toast(`${u.email} 계정과 동기화합니다.`);
     }catch(e){ this.setStatus('error'); toast('클라우드 연결 실패: '+(e.code||e.message)); }
   },
   stop(){
-    this.unsub && this.unsub(); this.unsub=null; this.unsubN && this.unsubN(); this.unsubN=null; this.user=null;
-    Prefs.set('cloudUid',null); TaskStore.exitCloud(); NoteStore.exitCloud(); this.setStatus('local');
+    this.unsub && this.unsub(); this.unsub=null; this.unsubN && this.unsubN(); this.unsubN=null; this.unsubM && this.unsubM(); this.unsubM=null; this.user=null;
+    Prefs.set('cloudUid',null); TaskStore.exitCloud(); NoteStore.exitCloud(); MeetingStore.exitCloud(); this.setStatus('local');
   },
 
   /* 저장·삭제 — 라이브러리가 아직 없으면(오프라인 첫 실행 등) 대기열에 보관 후 나중에 전송 */
@@ -3290,7 +3526,7 @@ const Cloud = {
   async flush(){
     const p=this.pending(), ids=Object.keys(p); if(!ids.length) return;
     const b=this.fb.F.writeBatch(this.fb.db);
-    ids.forEach(k=>{ const isN=k.startsWith('n:'), id=isN?k.slice(2):k, r=isN?this.refN(id):this.ref(id); p[k] ? b.set(r, this.clean(p[k])) : b.delete(r); });
+    ids.forEach(k=>{ const isN=k.startsWith('n:'), isM=k.startsWith('m:'), id=(isN||isM)?k.slice(2):k, r=isN?this.refN(id):isM?this.refM(id):this.ref(id); p[k] ? b.set(r, this.clean(p[k])) : b.delete(r); });
     await b.commit(); localStorage.removeItem(this.PENDING_KEY);
   },
   save(t){
@@ -3312,6 +3548,22 @@ const Cloud = {
     if(NoteStore.mode!=='cloud') return;
     if(!this.user || !this.fb) return this.queue('n:'+id,null);
     this.track(this.fb.F.deleteDoc(this.refN(id)),'메모 삭제 실패');
+  },
+  saveMeeting(m){
+    if(MeetingStore.mode!=='cloud') return;
+    if(!this.user || !this.fb) return this.queue('m:'+m.id,this.clean(m));
+    this.track(this.fb.F.setDoc(this.refM(m.id), this.clean(m)),'회의 저장 실패');
+  },
+  removeMeeting(id){
+    if(MeetingStore.mode!=='cloud') return;
+    if(!this.user || !this.fb) return this.queue('m:'+id,null);
+    this.track(this.fb.F.deleteDoc(this.refM(id)),'회의 삭제 실패');
+  },
+  async replaceMeetings(oldList,newList){
+    if(!this.user || !this.fb){ oldList.forEach(m=>this.queue('m:'+m.id,null)); newList.forEach(m=>this.queue('m:'+m.id,this.clean(m))); return; }
+    const b=this.fb.F.writeBatch(this.fb.db), keep=new Set(newList.map(m=>String(m.id)));
+    oldList.forEach(m=>{ if(!keep.has(String(m.id))) b.delete(this.refM(m.id)); });
+    newList.slice(0,450).forEach(m=>b.set(this.refM(m.id),this.clean(m))); await b.commit();
   },
   async replaceNotes(oldList,newList){
     if(!this.user || !this.fb){ oldList.forEach(n=>this.queue('n:'+n.id,null)); newList.forEach(n=>this.queue('n:'+n.id,this.clean(n))); return; }
@@ -3501,7 +3753,7 @@ NoteStore.subscribe(()=>{ if(!NoteEditor.el.classList.contains('open') || App.cu
    ========================================================= */
 const Backup = {
   save(){
-    const blob=new Blob([JSON.stringify({ ...TaskStore.exportData(), notes:NoteStore.getAll() },null,2)],{ type:'application/json' });
+    const blob=new Blob([JSON.stringify({ ...TaskStore.exportData(), notes:NoteStore.getAll(), meetings:MeetingStore.getAll() },null,2)],{ type:'application/json' });
     const url=URL.createObjectURL(blob), a=document.createElement('a');
     a.href=url; a.download=`mytask_backup_${DateUtil.toISO(new Date()).replace(/-/g,'')}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -3511,7 +3763,7 @@ const Backup = {
   /* 현재 데이터를 파일로 저장 (복원 직전 자동 보관용) */
   download(prefix){
     const now=new Date(), stamp=`${DateUtil.toISO(now).replace(/-/g,'')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-    const blob=new Blob([JSON.stringify({ ...TaskStore.exportData(), notes:NoteStore.getAll() },null,2)],{ type:'application/json' });
+    const blob=new Blob([JSON.stringify({ ...TaskStore.exportData(), notes:NoteStore.getAll(), meetings:MeetingStore.getAll() },null,2)],{ type:'application/json' });
     const url=URL.createObjectURL(blob), a=document.createElement('a');
     a.href=url; a.download=`${prefix}_${stamp}.json`; document.body.appendChild(a); a.click(); a.remove(); Prefs.set('lastBackup',new Date().toISOString()); setTimeout(()=>URL.revokeObjectURL(url),1500);
   },
@@ -3521,14 +3773,15 @@ const Backup = {
       let data;
       try{ data=JSON.parse(r.result); const l=Array.isArray(data)?data:data?.tasks; if(!Array.isArray(l) || l.some(t=>!t || !t.title || !t.dueDate)) throw 0; }
       catch(e){ return toast('MY TASK 백업 파일이 아니거나 손상된 파일입니다. 현재 데이터는 그대로입니다.'); }
-      const list=Array.isArray(data)?data:data.tasks, notes=Array.isArray(data.notes)?data.notes:null;
+      const list=Array.isArray(data)?data:data.tasks, notes=Array.isArray(data.notes)?data.notes:null, meets=Array.isArray(data.meetings)?data.meetings.filter(m=>m && m.id && m.date):null;
       const when=data.exportedAt ? new Date(data.exportedAt).toLocaleString('ko-KR') : '알 수 없음';
-      const msg=`백업 파일 내용으로 현재 데이터를 바꿉니다.\n\n· 백업 만든 시각: ${when}\n· 백업 파일: 업무 ${list.length}건${notes?`, 메모 ${notes.length}개`:''}\n· 현재 데이터: 업무 ${TaskStore.getAll().length}건, 메모 ${NoteStore.getAll().length}개${Cloud.user?'\n· 로그인 상태라 클라우드 데이터도 함께 바뀝니다.':''}\n\n바꾸기 직전에 현재 데이터를 'mytask_before-restore_backup' 파일로 먼저 저장합니다. 계속할까요?`;
+      const msg=`백업 파일 내용으로 현재 데이터를 바꿉니다.\n\n· 백업 만든 시각: ${when}\n· 백업 파일: 업무 ${list.length}건${notes?`, 메모 ${notes.length}개`:''}${meets?`, 회의 ${meets.length}건`:''}\n· 현재 데이터: 업무 ${TaskStore.getAll().length}건, 메모 ${NoteStore.getAll().length}개, 회의 ${MeetingStore.getAll().length}건${meets?'':'\n· 이 백업 파일에는 회의 일정이 없어 지금 회의 일정은 그대로 둡니다.'}${Cloud.user?'\n· 로그인 상태라 클라우드 데이터도 함께 바뀝니다.':''}\n\n바꾸기 직전에 현재 데이터를 'mytask_before-restore_backup' 파일로 먼저 저장합니다. 계속할까요?`;
       if(!window.confirm(msg)) return toast('복원을 취소했습니다. 현재 데이터는 그대로입니다.');
       try{ this.download('mytask_before-restore_backup'); }catch(e){}
       try{
         AlertEngine.suppress=true; TaskStore.importData(data); AlertEngine.suppress=false;
         if(notes) NoteStore.importAll(notes);
+        if(meets) MeetingStore.importAll(meets);
         toast(`업무 ${TaskStore.getAll().length}건${notes?`, 메모 ${notes.length}개`:''}를 불러왔습니다. 이전 데이터는 'mytask_before-restore_backup' 파일로 저장했습니다.`,{ duration:6000 });
       }catch(e){ AlertEngine.suppress=false; toast('복원 중 오류가 발생했습니다: '+(e.message||e)); }
     };

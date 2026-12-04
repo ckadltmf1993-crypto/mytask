@@ -691,6 +691,35 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .due.due-today{display:inline-flex !important;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .due.due-today .time{margin-left:0}
 .tag.duetoday.overdue{background:var(--red-soft);color:var(--red)}
+/* 대시보드: 회사/개인 묶음 */
+.tasks tr.cat-sep td{padding:7px 16px;font-size:12px;font-weight:700;color:var(--text-2);background:var(--surface);border-bottom:1px solid var(--border)}
+.tasks tr.cat-sep td::before{display:none}
+.cs-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.cat-company .cs-dot{background:var(--primary)} .cat-personal .cs-dot{background:var(--purple)}
+.cs-cnt{font-weight:500;color:var(--text-3);margin-left:2px}
+@media (max-width:640px){ table.tasks tr.cat-sep{padding:0} table.tasks tr.cat-sep td{display:block} }
+/* 대시보드 추가 개선 (v22) */
+.today-card .task-name{font-size:14.5px}
+.today-card .due.due-today .time,.today-card .due .time{font-size:14px;font-weight:700;color:var(--text);opacity:1}
+.today-card .due.overdue .time{color:var(--red)}
+.t-toolbar{display:flex;align-items:center;justify-content:space-between;padding:8px 20px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--text-3)}
+.t-sort{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.t-sort svg{width:14px;height:14px;color:var(--text-3)}
+.t-sort select{border:none;outline:none;background:none;font-size:12.5px;color:var(--text-2)}
+.t-more{display:block;width:100%;padding:10px;border-top:1px solid var(--border);font-size:12.5px;font-weight:600;color:var(--primary);text-align:center}
+.t-more:hover{background:var(--surface-2)}
+.late-more{color:var(--red)}
+.ug-today{display:flex;align-items:center;gap:8px;width:100%;padding:10px 16px;background:var(--surface-2);border-bottom:1px solid var(--border);font-size:12.5px;color:var(--text-2);text-align:left}
+.ug-today svg{width:15px;height:15px;color:#d99400;flex-shrink:0}
+.ug-today b{color:var(--orange)}
+.ug-today span{flex:1;min-width:0}
+.ug-today em{margin-left:auto;font-style:normal;color:var(--primary);font-weight:600;white-space:nowrap}
+.ug-day{padding:7px 16px;font-size:11.5px;font-weight:700;color:var(--text-3);border-bottom:1px solid var(--border)}
+.ug-time{color:var(--orange);font-weight:600}
+.memo-fold{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--text)}
+.mf-chev{display:inline-grid;transition:transform .15s}
+.mf-chev svg{width:14px;height:14px;color:var(--text-3)}
+.memo-fold:not(.shut) .mf-chev{transform:rotate(90deg)}
 /* v13: 버전 · 휴지통 · 백업 안내 · 알림 테스트 · 반복 종료일 */
 .tp-ver{font-size:10.5px;color:#6f7f9c;margin:10px 2px 0}
 .set-ver{font-size:11.5px;color:var(--text-3);margin-top:14px}
@@ -1618,7 +1647,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v21';
+const APP_VERSION = 'v22';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -2208,7 +2237,7 @@ const UI = {
   },
   showOldDone:false,                        // 일주일 지난 완료 업무 펼침 여부 (기본 접힘)
   doneOld(k){ return !k || DateUtil.diffFromToday(k) <= -7; },
-  taskTable(list,{ empty='표시할 업무가 없습니다.', sort=null, groupDone=true, collapseOld=true }={}){
+  taskTable(list,{ empty='표시할 업무가 없습니다.', sort=null, groupDone=true, collapseOld=true, groupCat=false, catTotals=null }={}){
     if(!list.length) return `<div class="empty">${icon('inbox')}<div>${empty}</div></div>`;
     /* 아래쪽 완료 업무는 완료한 날짜(최근 날짜 먼저)별로 나눠 보여 줌 */
     const fd0=list.findIndex(t=>t.status==='done');
@@ -2247,6 +2276,15 @@ const UI = {
         </div></td>
       </tr>${this.detailRow(t)}`;
     });
+    /* 회사 업무끼리 · 개인 일정끼리 묶어서 보여 줄 때 구분 줄 (대시보드) */
+    if(groupCat){
+      const cnt={}; list.forEach(t=>cnt[t.category]=(cnt[t.category]||0)+1);
+      const tot=catTotals||cnt;
+      for(let i=list.length-1;i>=0;i--){
+        if(i===0 || list[i-1].category!==list[i].category)
+          rows.splice(i,0,`<tr class="cat-sep cat-${list[i].category}"><td colspan="6"><span class="cs-dot"></span>${{company:'회사 업무',personal:'개인 일정'}[list[i].category]||LABELS.category[list[i].category]} <span class="cs-cnt">${tot[list[i].category]}건${tot[list[i].category]>cnt[list[i].category]?` · ${cnt[list[i].category]}건 표시`:''}</span></td></tr>`);
+      }
+    }
     /* 진행 중 업무와 완료 업무 사이에 구분선 — 날짜별로 나누거나(기본), 다른 정렬을 골랐으면 한 줄로 */
     const firstDone=list.findIndex(t=>t.status==='done');
     if(grouping){
@@ -2317,7 +2355,13 @@ const VIEWS = {
   _todayCard(){
     const open=Today.open(), due=Today.due(), pinned=Today.pinned(), done=Today.done();
     const tile=(f,label,n,main)=>`<button class="t-tile ${main?'t-main':''}" data-action="gotoday" data-f="${f}" title="${label} 목록 보기"><span>${label}</span><b>${n}</b></button>`;
-    const list=open.slice(0,8);
+    const sortKey=listState.todaySort||'due:asc';
+    const CAT={ company:0, personal:1 };
+    const sorted=TaskUtil.sortBy([...open],sortKey).map((t,i)=>[t,i]).sort((a,b)=>(CAT[a[0].category]??9)-(CAT[b[0].category]??9) || a[1]-b[1]).map(x=>x[0]);
+    const PER=4, all=!!listState.todayAll, seen={};   // 접힌 상태: 회사·개인 묶음마다 4건까지 (개인 일정이 가려지지 않게)
+    const list=all?sorted:sorted.filter(t=>(seen[t.category]=(seen[t.category]||0)+1)<=PER);
+    const hiddenN=sorted.length-sorted.filter((t,i,a)=>a.slice(0,i+1).filter(x=>x.category===t.category).length<=PER).length;
+    const sortSel=`<label class="t-sort">${icon('list')}<select data-tsort aria-label="정렬">${[['due:asc','마감 빠른 순'],['priority:asc','우선순위 높은 순'],['created:desc','최근 등록 순']].map(([v,l])=>`<option value="${v}" ${sortKey===v?'selected':''}>${l}</option>`).join('')}</select></label>`;
     return `<section class="card today-card">
       <div class="card-header">
         <div class="card-title">${icon('sun')}오늘 할 일 <span class="sub">${Today.label()}</span></div>
@@ -2329,7 +2373,8 @@ const VIEWS = {
         </div>
       </div>
       ${UI.quickAdd()}
-      ${list.length ? UI.taskTable(list) + (open.length>8?`<div class="kb-more">외 ${open.length-8}건 더 있어요 · <button class="link-btn" data-action="gotoday" data-f="">오늘 할 일 전체 보기 →</button></div>`:'')
+      ${open.length>1?`<div class="t-toolbar"><span>남은 업무 ${open.length}건</span>${sortSel}</div>`:''}
+      ${list.length ? UI.taskTable(list,{ groupCat:true, catTotals:sorted.reduce((a,t)=>(a[t.category]=(a[t.category]||0)+1,a),{}) }) + (hiddenN?`<button class="t-more" data-action="todayall">${all?'접기 ▲':`나머지 ${hiddenN}건 더 보기 ▼`}</button>`:'')
         : `<div class="t-empty"><b>${done.length?'오늘 할 일을 모두 끝냈어요':'오늘 처리할 업무가 없어요'}</b>${done.length?'완료한 업무는 아래 \'오늘 완료\'에서 볼 수 있어요.':'업무 이름 오른쪽의 ☀ 버튼을 누르면 여기에 추가돼요.'}</div>`}
     </section>`;
   },
@@ -2341,7 +2386,7 @@ const VIEWS = {
         <div class="card-title">${icon('done')}오늘 완료 <span class="cnt-green">${done.length}</span></div>
         ${done.length?`<button class="link-btn" data-action="gotoday" data-f="done">모두 보기 →</button>`:''}
       </div>
-      ${done.length?UI.taskTable(done,{ groupDone:false }):`<div class="t-empty">아직 오늘 완료한 업무가 없어요.</div>`}
+      ${done.length?UI.taskTable([...done].sort((a,b)=>(a.category==='company'?0:1)-(b.category==='company'?0:1)),{ groupDone:false, groupCat:true }):`<div class="t-empty">아직 오늘 완료한 업무가 없어요.</div>`}
     </section>`;
   },
   /* 대시보드 '오늘 회의' */
@@ -2365,7 +2410,7 @@ const VIEWS = {
         <div class="card-title">${icon('alert')}지연 업무 <span class="cnt-red">${list.length}</span></div>
         <button class="link-btn" data-goto="overdue">모두 보기 →</button>
       </div>
-      <ul class="late-list">${list.slice(0,5).map(t=>`<li>
+      <ul class="late-list">${list.slice(0,3).map(t=>`<li>
         <button class="chk" data-action="toggle" data-id="${t.id}" title="완료 처리" aria-label="완료 체크">${icon('check')}</button>
         <div class="lt-body" data-action="edit" data-id="${t.id}" title="눌러서 수정">
           <div class="lt-title">${t.starred?'<span class="star-inline">★</span>':''}${UI.esc(t.title)}</div>
@@ -2373,7 +2418,7 @@ const VIEWS = {
         </div>
         <button class="pp-btn" data-action="postpone" data-id="${t.id}" title="마감일 변경">${icon('postpone')}미루기</button>
       </li>`).join('')}</ul>
-      ${list.length>5?`<div class="kb-more">외 ${list.length-5}건 · '모두 보기'에서 확인</div>`:''}
+      ${list.length>3?`<button class="t-more late-more" data-goto="overdue">지연 업무 ${list.length-3}건 더 · 모두 보기 →</button>`:''}
     </section>`;
   },
   /* 대시보드 '중요 업무' */
@@ -2449,7 +2494,8 @@ const VIEWS = {
     const rate = s.total ? Math.round(s.done/s.total*100) : 0;
     /* 다가오는 업무: 내일부터 7일 이내 마감 (오늘 업무는 위 '오늘 할 일'에, 지연은 오른쪽에 표시) */
     const upcoming = Upcoming.list(7);
-    const urgent = TaskUtil.sortByDue(TaskStore.getAll().filter(t=>TaskUtil.dueState(t)==='soon'));
+    const urgent = TaskUtil.sortByDue(TaskStore.getAll().filter(t=>TaskUtil.dueState(t)==='soon' && !Today.isDue(t) && !Today.isPinned(t)));   // 오늘 할 일·지연과 겹치지 않게
+    const todayDueN = Today.due().filter(t=>TaskUtil.dueState(t)!=='overdue').length;
     const cat = c => { const all=TaskStore.query({category:c}); const d=all.filter(t=>t.status==='done').length; return { all:all.length, done:d, pct: all.length?Math.round(d/all.length*100):0 }; };
     const cc=cat('company'), pc=cat('personal'), late=Late.list().length;
     const sum=[[`오늘 할 일 <b>${Today.open().length}</b>건`,'today'],[`다가오는 업무 <b>${upcoming.length}</b>건`,'upcoming'],[`마감 임박 <b class="c-orange">${urgent.length}</b>건`,null],[`지연 <b class="${late?'c-red':''}">${late}</b>건`,'overdue']];
@@ -2473,26 +2519,24 @@ const VIEWS = {
         <div class="card urgent-card">
           <div class="card-header">
             <div class="card-title">${icon('clock')}마감 임박 <span class="cnt-orange">${urgent.length}</span></div>
-            <span class="sub">알림 시점이 지난 미완료 업무</span>
+            <span class="sub">내일 이후 · 알림 시점이 지난 업무</span>
           </div>
-          ${urgent.length ? `<ul class="deadline-list">${urgent.map(t=>{
-            const st=TaskUtil.dueState(t);
-            const n=DateUtil.diffFromToday(t.dueDate);
-            const when = n===0 ? `<span class="dl-today">오늘 마감${t.dueTime?' '+t.dueTime:''}</span>` : `<span>마감 ${TaskUtil.dueText(t)}${n===1?' (내일)':''}</span>`;
-            return `<li class="deadline-item ${st}" data-action="edit" data-id="${t.id}" title="눌러서 수정">
-              <div class="deadline-info">
-                <div class="deadline-title">${t.starred?'<span class="star-inline">★</span>':''}${UI.esc(t.title)}</div>
-                <div class="deadline-meta">${UI.catBadge(t.category)}${when}</div>
-              </div></li>`;}).join('')}</ul>`
-          : `<div class="t-empty">마감 임박 업무가 없습니다.</div>`}
+          ${todayDueN?`<button class="ug-today" data-action="gotoday" data-f="due">${icon('sun')}<span>오늘 마감 <b>${todayDueN}건</b>은 '오늘 할 일'에서 확인</span><em>보기 →</em></button>`:''}
+          ${urgent.length ? (()=>{ const g={}; urgent.slice(0,6).forEach(t=>(g[t.dueDate] ||= []).push(t));
+            return Object.keys(g).map(d=>{ const n=DateUtil.diffFromToday(d);
+              return `<div class="ug-day">${n===1?'내일 · ':''}${Postpone.fmt(d)}</div><ul class="deadline-list">${g[d].map(t=>`<li class="deadline-item soon ug-item" data-action="edit" data-id="${t.id}" title="눌러서 수정">
+                <div class="deadline-info"><div class="deadline-title">${t.starred?'<span class="star-inline">★</span>':''}${UI.esc(t.title)}</div>
+                <div class="deadline-meta">${UI.catBadge(t.category)}${t.dueTime?`<span class="ug-time">${t.dueTime}까지</span>`:'<span>하루 종일</span>'}</div></div></li>`).join('')}</ul>`; }).join('')
+              + (urgent.length>6?`<div class="kb-more">외 ${urgent.length-6}건 · <button class="link-btn" data-goto="upcoming">다가오는 업무에서 보기 →</button></div>`:''); })()
+          : `<div class="t-empty">내일 이후 마감이 임박한 업무가 없어요.</div>`}
         </div>
 
         ${VIEWS._lateCard()}
         ${VIEWS._meetCard()}
 
         <div class="card">
-          <div class="card-header"><div class="card-title">최근 메모</div><button class="link-btn" data-goto="notes">메모장 →</button></div>
-          ${NoteStore.getAll().length ? `<ul class="dash-notes">${NoteStore.sorted().slice(0,3).map(n=>{ const pv=RichNote.preview(n);
+          <div class="card-header"><button class="card-title memo-fold ${Prefs.get('memoFold')?'shut':''}" data-action="memofold" title="${Prefs.get('memoFold')?'펼치기':'접기'}"><span class="mf-chev">${icon('chevR')}</span>최근 메모 <span class="cnt-blue">${NoteStore.getAll().length}</span></button><button class="link-btn" data-goto="notes">메모장 →</button></div>
+          ${Prefs.get('memoFold') ? '' : NoteStore.getAll().length ? `<ul class="dash-notes">${NoteStore.sorted().slice(0,3).map(n=>{ const pv=RichNote.preview(n);
             return `<li data-action="opennote" data-id="${n.id}"><b>${n.pinned?'📌 ':''}${pv?pv.title:UI.esc(n.title||(n.body||'').split('\n')[0]||'제목 없음')}</b><span>${pv?(pv.body.replace(/<br>/g,' ')||' '):UI.esc((n.title?(n.body||''):(n.body||'').split('\n').slice(1).join(' ')).replace(/\n/g,' ')||' ')}</span></li>`; }).join('')}</ul>`
             : `<div class="empty" style="padding:24px 20px"><div>메모가 없습니다.</div><button class="btn btn-outline btn-sm" data-action="newnote" style="margin-top:10px">${icon('plus')}새 메모</button></div>`}
         </div>
@@ -3156,6 +3200,8 @@ document.addEventListener('click',e=>{
     case 'toggle': completeWithToast(id); break;
     case 'clexpand': case 'rowexpand': UI.expanded.has(id) ? UI.expanded.delete(id) : UI.expanded.add(id); App.render(); break;
     case 'backdash': App.back('dashboard'); break;
+    case 'todayall': listState.todayAll=!listState.todayAll; App.render(); break;
+    case 'memofold': Prefs.set('memoFold',!Prefs.get('memoFold')); App.render(); break;
     case 'newmeet': MeetModal.open(null,{ date:act.dataset.date }); break;
     case 'editmeet': if(e.target.closest('[data-action="delmeet"]')) break; MeetModal.open(MeetingStore.get(id),{ occ:act.dataset.date }); break;
     case 'delmeet': { const m=MeetingStore.get(id); if(m && m.repeat){ MeetModal.open(m,{ occ:act.dataset.date }); toast('이 날만 뺄지, 반복 전체를 삭제할지 골라 주세요.'); } else MeetModal.remove(id); break; }
@@ -3212,6 +3258,7 @@ document.addEventListener('click',e=>{
   }
 });
 
+document.addEventListener('change',e=>{ if(e.target.matches('[data-tsort]')){ listState.todaySort=e.target.value; App.render(); } });
 document.addEventListener('input',e=>{
   const f=e.target.closest('[data-filter]'); if(!f) return;
   (listState[App.current] ||= {})[f.dataset.filter]=f.value; App.refreshList();

@@ -664,6 +664,12 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .mt-title{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap;word-break:break-word}
 .mt-place{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--text-3);margin-top:3px}
 .mt-place svg{width:12px;height:12px;flex-shrink:0}
+.mt-place{flex-wrap:wrap;gap:4px 10px}
+.mt-place>span{display:inline-flex;align-items:center;gap:4px}
+.mt-rep{color:var(--primary)}
+.m-until{display:none}
+@media (max-width:640px){ #meetForm .modal-footer{flex-wrap:wrap} #meetForm .modal-footer .meet-del{flex:1 1 45%} #meetForm .modal-footer>span{display:none} #meetForm .modal-footer [data-meet-close],#meetForm .modal-footer #meetSubmit{flex:1 1 45%} }
+.m-until label small{font-weight:400;color:var(--text-3)}
 .mt-memo{font-size:12px;color:var(--text-2);margin-top:4px;white-space:pre-wrap}
 .mt-now{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border-radius:9px;padding:0 7px;line-height:18px}
 .mt-item.now{background:var(--primary-soft)}
@@ -679,6 +685,10 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .mt-past svg{width:13px;height:13px}
 .meet-del{color:var(--red)}
 .meet-card .card-header .btn svg{width:14px;height:14px}
+/* 마감일 칸의 '오늘 마감' */
+.due.due-today{display:inline-flex !important;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+.due.due-today .time{margin-left:0}
+.tag.duetoday.overdue{background:var(--red-soft);color:var(--red)}
 /* v13: 버전 · 휴지통 · 백업 안내 · 알림 테스트 · 반복 종료일 */
 .tp-ver{font-size:10.5px;color:#6f7f9c;margin:10px 2px 0}
 .set-ver{font-size:11.5px;color:var(--text-3);margin-top:14px}
@@ -1077,13 +1087,13 @@ table.tasks{table-layout:fixed}
 .title-wrap{align-items:center}
 .tw-body{flex:0 1 auto;min-width:0;cursor:pointer}
 .table-wrap{container-type:inline-size}
-col.c-due{width:116px} col.c-cat{width:72px} col.c-pri{width:80px} col.c-st{width:92px} col.c-act{width:108px}
+col.c-due{width:138px} col.c-cat{width:72px} col.c-pri{width:80px} col.c-st{width:92px} col.c-act{width:108px}
 .inl-badges{display:none;gap:4px;margin-top:4px}
 @media (min-width:641px){
   @container (max-width:740px){
     table.tasks th:nth-child(3),table.tasks th:nth-child(4),table.tasks td:nth-child(3),table.tasks td:nth-child(4){display:none}
     table.tasks{table-layout:auto} table.tasks colgroup{display:none}
-    table.tasks td:nth-child(2){width:116px} table.tasks td:nth-child(5){width:92px} table.tasks td.cell-actions{width:100px}
+    table.tasks td:nth-child(2){width:138px} table.tasks td:nth-child(5){width:92px} table.tasks td.cell-actions{width:100px}
     .inl-badges{display:flex}
     .tn-text{white-space:normal}
   }
@@ -1517,9 +1527,24 @@ tr:hover .xp-ic{opacity:1}
           <label for="m-title">회의 내용<span class="req">*</span></label>
           <input class="input" id="m-title" name="title" placeholder="예) 주간 업무 회의, 협력사 미팅" maxlength="80">
         </div>
-        <div class="form-group full">
-          <label for="m-date">날짜<span class="req">*</span></label>
+        <div class="form-group">
+          <label for="m-date" id="mDateLabel">날짜<span class="req">*</span></label>
           <input class="input" type="date" id="m-date" name="date">
+        </div>
+        <div class="form-group">
+          <label for="m-repeat">반복</label>
+          <select class="input" id="m-repeat" name="repeat">
+            <option value="">반복 안 함</option>
+            <option value="daily">매일 (월~금)</option>
+            <option value="weekly">매주 (같은 요일)</option>
+            <option value="biweekly">격주 (2주마다 같은 요일)</option>
+            <option value="monthly">매월 (같은 날짜)</option>
+          </select>
+        </div>
+        <div class="form-group full m-until" id="mUntilRow">
+          <label for="m-until">반복 종료일 <small>(선택 · 비워 두면 계속 반복)</small></label>
+          <input class="input" type="date" id="m-until" name="repeatUntil">
+          <span class="form-hint" id="mRepeatHint"></span>
         </div>
         <div class="form-group">
           <label for="m-start">시작 시간<span class="req">*</span></label>
@@ -1528,6 +1553,19 @@ tr:hover .xp-ic{opacity:1}
         <div class="form-group">
           <label for="m-end">종료 시간</label>
           <input class="input" type="time" id="m-end" name="end">
+        </div>
+        <div class="form-group full">
+          <label for="m-alert">회의 알림</label>
+          <select class="input" id="m-alert" name="alert">
+            <option value="">알림 없음</option>
+            <option value="0">회의 시작 시각</option>
+            <option value="5">5분 전</option>
+            <option value="10">10분 전</option>
+            <option value="15">15분 전</option>
+            <option value="30">30분 전</option>
+            <option value="60">1시간 전</option>
+          </select>
+          <span class="form-hint">MY TASK 창이 열려 있으면(최소화 포함) 정한 시각에 알림과 알림음이 와요.</span>
         </div>
         <div class="form-group full">
           <label for="m-place">회의실 · 장소</label>
@@ -1541,6 +1579,7 @@ tr:hover .xp-ic{opacity:1}
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-outline meet-del" id="meetDel">삭제</button>
+      <button type="button" class="btn btn-outline meet-del" id="meetSkip">이 날만 삭제</button>
       <span style="flex:1"></span>
       <button type="button" class="btn btn-outline" data-meet-close>취소</button>
       <button type="submit" class="btn btn-primary" id="meetSubmit">등록하기</button>
@@ -1560,7 +1599,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v16';
+const APP_VERSION = 'v19';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -1829,7 +1868,34 @@ const MeetingStore = {
   getAll(){ return [...this._items]; },
   get(id){ return this._items.find(n=>n.id===id); },
   sorted(list=this._items){ return [...list].sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||''))); },
-  onDate(iso){ return this.sorted(this._items.filter(m=>m.date===iso)); },
+  /* 반복 회의: 시작일(date)부터 규칙에 맞는 날마다 한 번씩. skips = 그날만 뺀 날짜 */
+  occursOn(m,iso){
+    if(iso<m.date || (m.repeatUntil && iso>m.repeatUntil) || (m.skips||[]).includes(iso)) return false;
+    if(!m.repeat) return iso===m.date;
+    const d=DateUtil.parse(iso), s0=DateUtil.parse(m.date), wd=d.getDay();
+    if(m.repeat==='daily') return wd!==0 && wd!==6;                                   // 매일 = 월~금
+    if(m.repeat==='weekly') return wd===s0.getDay();
+    if(m.repeat==='biweekly') return wd===s0.getDay() && Math.round((d-s0)/864e5)%14===0;
+    if(m.repeat==='monthly'){ const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); return d.getDate()===Math.min(s0.getDate(),last); }
+    return iso===m.date;
+  },
+  /* from~to 사이의 회의 (반복 회의는 날짜마다 하나씩 펼쳐서) */
+  between(from,to){
+    const out=[];
+    this._items.forEach(m=>{
+      if(!m.repeat){ if(m.date>=from && m.date<=to) out.push(m); return; }
+      const d=DateUtil.parse(from>m.date?from:m.date), end=DateUtil.parse(m.repeatUntil && m.repeatUntil<to ? m.repeatUntil : to);
+      for(let i=0; d<=end && i<400; i++, d.setDate(d.getDate()+1)){ const iso=DateUtil.toISO(d); if(this.occursOn(m,iso)) out.push({ ...m, date:iso, seriesStart:m.date }); }
+    });
+    return this.sorted(out);
+  },
+  onDate(iso){ return this.between(iso,iso); },
+  repeatLabel(m){
+    if(!m.repeat) return '';
+    const s0=DateUtil.parse(m.seriesStart||m.date), wd='일월화수목금토'[s0.getDay()]+'요일';
+    const base={ daily:'매일(월~금)', weekly:`매주 ${wd}`, biweekly:`격주 ${wd}`, monthly:`매월 ${s0.getDate()}일` }[m.repeat]||'';
+    if(!m.repeatUntil) return base; const u=DateUtil.parse(m.repeatUntil); return `${base} · ${u.getMonth()+1}/${u.getDate()}까지`;
+  },
   add(data){ const now=new Date().toISOString(); const m={ title:'', date:DateUtil.toISO(DateUtil.today()), start:'', end:'', place:'', memo:'', ...data, id:this.newId(), createdAt:now, updatedAt:now }; this._items.push(m); Cloud.saveMeeting(m); this._emit(); return m; },
   update(id,data){ const i=this._items.findIndex(n=>n.id===id); if(i<0) return; this._items[i]={ ...this._items[i], ...data, updatedAt:new Date().toISOString() }; Cloud.saveMeeting(this._items[i]); this._emit(); },
   remove(id){ this._items=this._items.filter(n=>n.id!==id); Cloud.removeMeeting(id); this._emit(); },
@@ -2050,6 +2116,11 @@ const UI = {
   due(t,{ alert=true }={}){
     const st=TaskUtil.dueState(t);
     const tag = st==='done' ? '' : `<small>${TaskUtil.remainText(t)}</small>`;
+    /* 오늘 마감(미완료): 날짜 대신 '오늘 마감' 표시 + 시간, 남은 시간 문구는 생략 */
+    if(st!=='done' && Today.isDue(t)){
+      const c=(alert && t.alert) ? `<span class="alert-tag ${t.alert==='off'?'off':''}" title="업무별 알림 설정">${icon('bell')}${TaskUtil.alertLabel(t)}</span>` : '';
+      return `<span class="due due-today ${st}"><span class="tag duetoday ${st}">${icon('clock')}오늘 마감</span>${t.dueTime?`<span class="time">${t.dueTime}</span>`:''}</span>${c}`;
+    }
     const custom = (alert && t.alert && st!=='done')
       ? `<span class="alert-tag ${t.alert==='off'?'off':''}" title="업무별 알림 설정">${icon('bell')}${TaskUtil.alertLabel(t)}</span>` : '';
     return `<span class="due ${st}">${DateUtil.short(t.dueDate)}${t.dueTime?`<span class="time">${t.dueTime}</span>`:''}${tag}</span>${custom}`;
@@ -2071,7 +2142,7 @@ const UI = {
   metaTags(t,{ inline=false }={}){
     const tags=[];
     if(TaskUtil.dueState(t)==='overdue') tags.push(`<span class="tag late">${icon('alert')}지연 · ${Late.text(t)}</span>`);
-    else if(Today.isDue(t)) tags.push(`<span class="tag duetoday">${icon('clock')}오늘 마감</span>`);
+    else if(Today.isDue(t)) {}                         // '오늘 마감'은 마감일 칸에 표시
     else if(Today.isPinned(t)) tags.push(`<span class="tag today">${icon('sun')}오늘 할 일</span>`);
     if(t.repeat) tags.push(`<span class="tag repeat icon-only" title="반복: ${Repeat.label(t)}" aria-label="반복 업무">${icon('repeat')}</span>`);
     const cl=t.checklist||[];
@@ -2309,19 +2380,22 @@ const VIEWS = {
   },
   /* '회의 일정' 화면 */
   meetings(){
-    const today=DateUtil.toISO(DateUtil.today()), all=MeetingStore.sorted();
-    const next=all.filter(m=>m.date>=today), past=all.filter(m=>m.date<today).reverse();
+    const today=DateUtil.toISO(DateUtil.today()), lim=DateUtil.parse(today); lim.setDate(lim.getDate()+14);
+    const all=MeetingStore.sorted(), farOnce=all.filter(m=>!m.repeat && m.date>DateUtil.toISO(lim));
+    const next=MeetingStore.sorted([...MeetingStore.between(today,DateUtil.toISO(lim)), ...farOnce]);
+    const past=all.filter(m=>m.repeat ? (m.repeatUntil && m.repeatUntil<today) : m.date<today).reverse();
+    const series=all.filter(m=>m.repeat && !(m.repeatUntil && m.repeatUntil<today));
     const byDate={}; next.forEach(m=>(byDate[m.date] ||= []).push(m));
     const head=iso=>{ const n=DateUtil.diffFromToday(iso); return `${n===0?'오늘 · ':n===1?'내일 · ':''}${Postpone.fmt(iso)}`; };
     return `<div class="card">
       <div class="card-header">
-        <div class="card-title">${icon('users')}회의 일정 <span class="sub">예정 ${next.length}건 · 업무 목록과 따로 관리돼요</span></div>
+        <div class="card-title">${icon('users')}회의 일정 <span class="sub">예정 ${next.length}건${series.length?` · 반복 회의 ${series.length}개는 앞으로 2주까지 표시`:''} · 업무 목록과 따로 관리돼요</span></div>
         <button class="btn btn-primary btn-sm" data-action="newmeet">${icon('plus')}회의 등록</button>
       </div>
       ${next.length?Object.keys(byDate).map(d=>`<div class="mt-day">${head(d)} <span>${byDate[d].length}건</span></div><ul class="mt-list">${byDate[d].map(m=>meetItem(m,{ actions:true })).join('')}</ul>`).join('')
         :`<div class="empty">${icon('users')}<div>예정된 회의가 없어요. '회의 등록'으로 회의 시간과 회의실을 적어 두세요.</div></div>`}
       ${past.length?`<div class="mt-day mt-past" data-action="pastmeet" role="button">${icon('chevR')}지난 회의 <span>${past.length}건 · ${listState.pastMeet?'접기':'펼치기'}</span></div>
-        ${listState.pastMeet?`<ul class="mt-list">${past.map(m=>meetItem({ ...m, title:m.title },{ actions:true }).replace('<b>',`<b><em>${Postpone.fmt(m.date)}</em>`)).join('')}</ul>`:''}`:''}
+        ${listState.pastMeet?`<ul class="mt-list">${past.map(m=>meetItem(m,{ actions:true }).replace('<b>',`<b><em>${m.repeat?'반복 종료':Postpone.fmt(m.date)}</em>`)).join('')}</ul>`:''}`:''}
     </div>`;
   },
 
@@ -2899,28 +2973,49 @@ Trash.load();
 /* 회의 등록 · 수정 */
 const MeetModal = {
   el:document.getElementById('meetModal'), form:document.getElementById('meetForm'),
+  occ:null,
   open(m=null,preset={}){
     const f=this.form; f.reset(); f.querySelectorAll('.invalid').forEach(x=>x.classList.remove('invalid'));
     const d=m || { date:preset.date||DateUtil.toISO(DateUtil.today()), start:'', end:'', title:'', place:'', memo:'' };
     f.id.value=m?m.id:''; f.title.value=d.title||''; f.date.value=d.date; f.start.value=d.start||''; f.end.value=d.end||''; f.place.value=d.place||''; f.memo.value=d.memo||'';
-    document.getElementById('meetTitle').textContent=m?'회의 수정':'회의 등록';
+    f.repeat.value=d.repeat||''; f.repeatUntil.value=d.repeatUntil||''; f.alert.value=MeetAlert.mins(d)===null?'':String(MeetAlert.mins(d));
+    this.occ = m && m.repeat ? (preset.occ||null) : null;      // 반복 회의를 특정 날짜에서 열었으면 그 날짜
+    this.syncRepeat();
+    document.getElementById('meetTitle').textContent=m?(m.repeat?'반복 회의 수정':'회의 수정'):'회의 등록';
     document.getElementById('meetSubmit').textContent=m?'수정 완료':'등록하기';
     document.getElementById('meetDel').style.display=m?'':'none';
+    document.getElementById('meetDel').textContent=m&&m.repeat?'반복 전체 삭제':'삭제';
+    const sk=document.getElementById('meetSkip'); sk.style.display=this.occ?'':'none'; if(this.occ) sk.textContent=`${Postpone.fmt(this.occ)}만 삭제`;
     this.el.classList.add('open'); setTimeout(()=>f.title.focus(),50);
   },
   close(){ this.el.classList.remove('open'); },
+  syncRepeat(){
+    const f=this.form, on=!!f.repeat.value;
+    document.getElementById('mUntilRow').style.display=on?'block':'none';
+    document.getElementById('mDateLabel').innerHTML=(on?'시작 날짜':'날짜')+'<span class="req">*</span>';
+    document.getElementById('mRepeatHint').textContent = on ? (f.id.value ? '반복 회의를 고치면 모든 날짜에 함께 적용돼요. 하루만 빼려면 \'이 날만 삭제\'를 쓰세요.' : '시작 날짜부터 정한 규칙대로 회의가 생겨요.') : '';
+  },
   submit(e){
     e.preventDefault(); const f=this.form, v=k=>f[k].value.trim();
     let ok=true; ['title','date','start'].forEach(k=>{ const bad=!v(k); f[k].classList.toggle('invalid',bad); if(bad) ok=false; });
     if(!ok) return toast('회의 내용, 날짜, 시작 시간을 입력해 주세요.');
     if(v('end') && v('end')<=v('start')){ f.end.classList.add('invalid'); return toast('종료 시간은 시작 시간보다 늦어야 해요.'); }
-    const data={ title:v('title'), date:v('date'), start:v('start'), end:v('end'), place:v('place'), memo:f.memo.value.trim() };
+    const repeat=f.repeat.value, repeatUntil=repeat?v('repeatUntil'):'';
+    if(repeatUntil && repeatUntil<v('date')){ f.repeatUntil.classList.add('invalid'); return toast('반복 종료일은 시작 날짜 이후여야 해요.'); }
+    const data={ title:v('title'), date:v('date'), start:v('start'), end:v('end'), place:v('place'), memo:f.memo.value.trim(), repeat, repeatUntil, alert:f.alert.value===''?'off':Number(f.alert.value) };
     if(f.id.value){ MeetingStore.update(Number(f.id.value),data); toast('회의 일정을 수정했습니다.'); }
-    else { MeetingStore.add(data); toast(`"${data.title}" 회의를 ${Postpone.fmt(data.date)} ${data.start}에 등록했어요.`); }
+    else { const m=MeetingStore.add(data); toast(repeat ? `"${data.title}" 회의를 ${MeetingStore.repeatLabel(m)} ${data.start}로 등록했어요.` : `"${data.title}" 회의를 ${Postpone.fmt(data.date)} ${data.start}에 등록했어요.`); }
     this.close();
+  },
+  /* 반복 회의에서 하루만 빼기 */
+  skip(id,iso){
+    const m=MeetingStore.get(id); if(!m || !iso) return;
+    MeetingStore.update(id,{ skips:[...(m.skips||[]),iso] }); this.close();
+    toast(`"${m.title}" ${Postpone.fmt(iso)} 회의만 뺐어요.`,{ action:'되돌리기', onAction:()=>{ const x=MeetingStore.get(id); if(x) MeetingStore.update(id,{ skips:(x.skips||[]).filter(d=>d!==iso) }); } });
   },
   remove(id){
     const m=MeetingStore.get(id); if(!m) return;
+    if(m.repeat && !window.confirm(`"${m.title}" 반복 회의를 모든 날짜에서 삭제할까요?\n(하루만 빼려면 취소 후 '이 날만 삭제'를 누르세요)`)) return;
     const tid=Trash.add('meeting',m); MeetingStore.remove(id); this.close();
     toast(`"${m.title}" 회의를 휴지통으로 옮겼습니다.`,{ action:'되돌리기', onAction:()=>{ Trash.drop(tid); MeetingStore.restore(m); } });
   }
@@ -2928,19 +3023,48 @@ const MeetModal = {
 MeetModal.form.addEventListener('submit',e=>MeetModal.submit(e));
 MeetModal.el.addEventListener('click',e=>{ if(e.target===MeetModal.el || e.target.closest('[data-meet-close]')) MeetModal.close(); });
 document.getElementById('meetDel').onclick=()=>MeetModal.remove(Number(MeetModal.form.id.value));
-MeetingStore.subscribe(()=>{ App.render(); });
+document.getElementById('meetSkip').onclick=()=>MeetModal.skip(Number(MeetModal.form.id.value),MeetModal.occ);
+MeetModal.form.repeat.addEventListener('change',()=>MeetModal.syncRepeat());
+MeetingStore.subscribe(()=>{ App.render(); try{ MeetAlert.check(); AlertEngine.schedule(); }catch(e){} });
+
+/* 회의 알림 — 정한 시각(기본 10분 전)에 화면 알림 + 알림음 + 시스템 알림. 같은 회의는 한 번만 */
+const MeetAlert = {
+  KEY:'mytask.meetsent.v1', DEF:10,
+  mins(m){ if(m.alert==='off') return null; const n=Number(m.alert); return m.alert===undefined||m.alert===null||m.alert===''||isNaN(n) ? this.DEF : n; },   // 예전에 등록한 회의는 10분 전
+  label(m){ const n=this.mins(m); return n===null?'':n===0?'시작 시각 알림':n>=60?`${n/60}시간 전 알림`:`${n}분 전 알림`; },
+  sent(){ try{ return JSON.parse(localStorage.getItem(this.KEY)||'{}'); }catch(e){ return {}; } },
+  mark(k){ const s=this.sent(), today=DateUtil.toISO(DateUtil.today()); Object.keys(s).forEach(x=>{ if(s[x]<today) delete s[x]; }); s[k]=today; try{ localStorage.setItem(this.KEY,JSON.stringify(s)); }catch(e){} },
+  key(m){ return `${m.id}:${m.date}:${m.start}:${this.mins(m)}`; },
+  at(m){ const [h,mi]=m.start.split(':').map(Number); const d=DateUtil.parse(m.date); d.setHours(h,mi,0,0); return new Date(d.getTime()-this.mins(m)*60000); },
+  endAt(m){ const d=DateUtil.parse(m.date), [h,mi]=(m.end||m.start).split(':').map(Number); d.setHours(h,mi+(m.end?0:60),0,0); return d; },
+  list(){ return MeetingStore.onDate(DateUtil.toISO(DateUtil.today())).filter(m=>m.start && this.mins(m)!==null); },
+  check(){
+    const now=Date.now(), sent=this.sent();
+    this.list().forEach(m=>{
+      const k=this.key(m); if(sent[k]) return;
+      if(now>=this.at(m).getTime() && now<this.endAt(m).getTime()){
+        this.mark(k);
+        const left=Math.round((DateUtil.parse(m.date).setHours(...m.start.split(':').map(Number))-now)/60000);
+        AlertEngine.pop({ overdue:false, title: left>0 ? `회의 ${left}분 전 · ${m.start}` : left===0 ? `회의 시작 · ${m.start}` : `회의 진행 중 · ${m.start} 시작`, text:`${m.title}${m.place?' · '+m.place:''}`, goto:'meetings' });
+      }
+    });
+  },
+  /* 다음 알림 시각 (AlertEngine 예약에 사용) */
+  next(){ const now=Date.now(); let n=null; this.list().forEach(m=>{ const t=this.at(m).getTime(); if(t>now && (n===null || t<n)) n=t; }); return n; }
+};
 
 /* 회의 한 줄: 시간 · 회의 내용 · (작게) 회의실 */
 function meetItem(m,{ actions=false }={}){
   const st=MeetingStore.state(m);
-  return `<li class="mt-item ${st}" data-action="editmeet" data-id="${m.id}" title="눌러서 수정">
+  const rl=MeetingStore.repeatLabel(m);
+  return `<li class="mt-item ${st}" data-action="editmeet" data-id="${m.id}" data-date="${m.date}" title="눌러서 수정">
     <div class="mt-time"><b>${UI.esc(m.start||'--:--')}</b>${m.end?`<small>~${UI.esc(m.end)}</small>`:''}</div>
     <div class="mt-body">
       <div class="mt-title">${UI.esc(m.title)}${st==='now'?'<span class="mt-now">진행 중</span>':''}</div>
-      ${m.place?`<div class="mt-place">${icon('mapPin')}${UI.esc(m.place)}</div>`:''}
+      ${m.place||rl||actions?`<div class="mt-place">${m.place?`<span>${icon('mapPin')}${UI.esc(m.place)}</span>`:''}${rl?`<span class="mt-rep">${icon('repeat')}${rl}</span>`:''}${actions&&MeetAlert.label(m)?`<span>${icon('bell')}${MeetAlert.label(m)}</span>`:''}</div>`:''}
       ${actions && m.memo?`<div class="mt-memo">${UI.esc(m.memo)}</div>`:''}
     </div>
-    ${actions?`<button class="mt-del" data-action="delmeet" data-id="${m.id}" title="삭제">${icon('trash')}</button>`:''}
+    ${actions?`<button class="mt-del" data-action="delmeet" data-id="${m.id}" data-date="${m.date}" title="${m.repeat?'삭제 (이 날만 / 반복 전체)':'삭제'}">${icon('trash')}</button>`:''}
   </li>`;
 }
 
@@ -3033,8 +3157,8 @@ document.addEventListener('click',e=>{
     case 'clexpand': case 'rowexpand': UI.expanded.has(id) ? UI.expanded.delete(id) : UI.expanded.add(id); App.render(); break;
     case 'backdash': App.back('dashboard'); break;
     case 'newmeet': MeetModal.open(null,{ date:act.dataset.date }); break;
-    case 'editmeet': if(e.target.closest('[data-action="delmeet"]')) break; MeetModal.open(MeetingStore.get(id)); break;
-    case 'delmeet': MeetModal.remove(id); break;
+    case 'editmeet': if(e.target.closest('[data-action="delmeet"]')) break; MeetModal.open(MeetingStore.get(id),{ occ:act.dataset.date }); break;
+    case 'delmeet': { const m=MeetingStore.get(id); if(m && m.repeat){ MeetModal.open(m,{ occ:act.dataset.date }); toast('이 날만 뺄지, 반복 전체를 삭제할지 골라 주세요.'); } else MeetModal.remove(id); break; }
     case 'pastmeet': listState.pastMeet=!listState.pastMeet; App.render(); break;
     case 'updays': listState.upDays=Number(act.dataset.d); App.render(); break;
     case 'donegroup': UI.showOldDone=!UI.showOldDone; if(LIST_VIEWS[App.current]) App.refreshList(); else App.render(); break;
@@ -3213,6 +3337,7 @@ const AlertEngine = {
     const unread=AlertCenter.unreadCount();
     if(unread && Prefs.get('onboarded')) this.pop({ overdue:s.overdue>0, title:'읽지 않은 마감 알림', text:`확인하지 않은 알림이 ${unread}건 있습니다. (마감 임박 ${s.urgent-s.overdue}건 · 경과 ${s.overdue}건)`, goto:'alerts', auto:12000, silent:true });
     this.schedule();
+    setTimeout(()=>{ try{ MeetAlert.check(); }catch(e){} },1500);   // 페이지를 열었을 때 이미 알림 시각이 지난 진행 전·진행 중 회의
   },
   /* 상태가 '임박/경과'로 새로 바뀐 업무에 팝업 */
   notify(prev,now,{ fromEdit=false }={}){
@@ -3229,6 +3354,7 @@ const AlertEngine = {
     });
   },
   tick(){
+    try{ MeetAlert.check(); }catch(e){}
     const now=this.snapshot();
     this.notify(this.prev,now);
     this.prev=now;
@@ -3245,6 +3371,7 @@ const AlertEngine = {
       if(t.status==='done') return;
       [TaskUtil.alertStart(t), DateUtil.dueAt(t)].forEach(d=>{ if(d){ const ms=d.getTime()+300; if(ms>nowMs && ms<next) next=ms; } });
     });
+    try{ const mt=MeetAlert.next(); if(mt && mt+300>nowMs && mt+300<next) next=mt+300; }catch(e){}
     this._timer=setTimeout(()=>this.tick(), Math.max(500,next-nowMs));
   },
   /* 등록·수정 직후 호출 (불러오기 등 대량 변경 시에는 suppress) */

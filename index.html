@@ -685,6 +685,8 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .mt-past svg{width:13px;height:13px}
 .meet-del{color:var(--red)}
 .meet-card .card-header .btn svg{width:14px;height:14px}
+/* 마감 임박 카드: 남은 시간 상자 없이 */
+.deadline-meta .dl-today{color:var(--orange);font-weight:600}
 /* 마감일 칸의 '오늘 마감' */
 .due.due-today{display:inline-flex !important;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .due.due-today .time{margin-left:0}
@@ -1599,7 +1601,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v19';
+const APP_VERSION = 'v20';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -2458,37 +2460,18 @@ const VIEWS = {
           </div>
           ${urgent.length ? `<ul class="deadline-list">${urgent.map(t=>{
             const st=TaskUtil.dueState(t);
+            const n=DateUtil.diffFromToday(t.dueDate);
+            const when = n===0 ? `<span class="dl-today">오늘 마감${t.dueTime?' '+t.dueTime:''}</span>` : `<span>마감 ${TaskUtil.dueText(t)}${n===1?' (내일)':''}</span>`;
             return `<li class="deadline-item ${st}" data-action="edit" data-id="${t.id}" title="눌러서 수정">
-              <div class="dday">${TaskUtil.remainText(t,{compact:true})}</div>
               <div class="deadline-info">
                 <div class="deadline-title">${t.starred?'<span class="star-inline">★</span>':''}${UI.esc(t.title)}</div>
-                <div class="deadline-meta">${UI.catBadge(t.category)}<span>마감 ${TaskUtil.dueText(t)}</span></div>
+                <div class="deadline-meta">${UI.catBadge(t.category)}${when}</div>
               </div></li>`;}).join('')}</ul>`
           : `<div class="t-empty">마감 임박 업무가 없습니다.</div>`}
         </div>
 
         ${VIEWS._lateCard()}
         ${VIEWS._meetCard()}
-
-        <div class="card">
-          <div class="card-header"><div class="card-title">업무 현황</div><span class="sub">전체 ${s.total}건 · 완료율 ${rate}%</span></div>
-          <div class="card-body">
-            <div class="mini-stats">
-              <div><span>예정</span><b>${s.todo}</b></div>
-              <div><span>진행 중</span><b>${s.progress}</b></div>
-              <div><span>완료</span><b>${s.done}</b></div>
-              <div><span>마감 경과</span><b class="${s.overdue?'c-red':''}">${s.overdue}</b></div>
-            </div>
-            <div class="split-block">
-              <div class="split-row"><span>회사 업무</span><span><b>${cc.done}</b> / ${cc.all}건 · ${cc.pct}%</span></div>
-              <div class="progress"><i style="width:${cc.pct}%"></i></div>
-            </div>
-            <div class="split-block">
-              <div class="split-row"><span>개인 일정</span><span><b>${pc.done}</b> / ${pc.all}건 · ${pc.pct}%</span></div>
-              <div class="progress"><i style="width:${pc.pct}%;background:var(--purple)"></i></div>
-            </div>
-          </div>
-        </div>
 
         <div class="card">
           <div class="card-header"><div class="card-title">최근 메모</div><button class="link-btn" data-goto="notes">메모장 →</button></div>

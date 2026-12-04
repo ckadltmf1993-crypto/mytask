@@ -1176,6 +1176,23 @@ tr:hover .xp-ic{opacity:1}
   .mini-stats{grid-template-columns:repeat(2,1fr)}
   .today-card .card-header{gap:10px}
 }
+/* 중요 업무 색상: 노랑 → 코랄 오렌지 + 연한 살구색 바탕 (보내 주신 화면 참고) */
+:root{--star:#ef5f2a;--star-bg:#fff1e9;--star-bg2:#fff8f3;--star-line:#f8cdb6}
+[data-theme="dark"]{--star:#ff8a5c;--star-bg:rgba(239,95,42,.16);--star-bg2:rgba(239,95,42,.06);--star-line:rgba(239,95,42,.4)}
+.star:hover{color:var(--star)}
+.star.on,[data-theme="dark"] .star.on{color:var(--star)}
+.star-inline{color:var(--star)}
+.tasks tr.task-star:not(.task-done){background:linear-gradient(90deg,var(--star-bg) 0%,var(--star-bg2) 45%,var(--surface) 85%)}
+.tasks tr.task-star:not(.task-done) td,[data-theme="dark"] .tasks tr.task-star:not(.task-done) td{background:transparent}
+.tasks tr.task-star:not(.task-done):hover,[data-theme="dark"] .tasks tr.task-star:not(.task-done):hover{background:linear-gradient(90deg,var(--star-bg) 0%,var(--star-bg) 55%,var(--star-bg2) 100%)}
+.tasks tr.task-star:not(.task-done):hover td{background:transparent}
+.tasks tr.task-star.row-open>td{background:transparent}
+@media (max-width:640px){ table.tasks tr.task-star:not(.task-done),[data-theme="dark"] table.tasks tr.task-star:not(.task-done){background:linear-gradient(90deg,var(--star-bg),var(--star-bg2) 70%)} }
+.star-filter.on{border-color:var(--star) !important;background:var(--star-bg) !important;color:var(--star)}
+.star-filter.on svg{color:var(--star);fill:var(--star)}
+[data-theme="dark"] .star-filter.on{background:var(--star-bg) !important;color:var(--star)}
+.check-inline input{accent-color:var(--star)}
+.kb-card.starred,[data-theme="dark"] .kb-card.starred{background:linear-gradient(90deg,var(--star-bg),var(--star-bg2) 70%);border-color:var(--star-line)}
 </style>
 </head>
 <body>
@@ -1601,7 +1618,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v20';
+const APP_VERSION = 'v21';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',

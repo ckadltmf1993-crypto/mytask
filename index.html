@@ -1654,7 +1654,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v24';
+const APP_VERSION = 'v25';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -3099,7 +3099,8 @@ const MeetAlert = {
       if(now>=this.at(m).getTime() && now<this.endAt(m).getTime()){
         this.mark(k);
         const left=Math.round((DateUtil.parse(m.date).setHours(...m.start.split(':').map(Number))-now)/60000);
-        AlertEngine.pop({ overdue:false, title: left>0 ? `회의 ${left}분 전 · ${m.start}` : left===0 ? `회의 시작 · ${m.start}` : `회의 진행 중 · ${m.start} 시작`, text:`${m.title}${m.place?' · '+m.place:''}`, goto:'meetings' });
+        AlertEngine.pop({ overdue:false, title: left>0 ? `회의 ${left}분 전 · ${m.start}` : left===0 ? `회의 시작 · ${m.start}` : `회의 진행 중 · ${m.start} 시작`, text:`${m.title}${m.place?' · '+m.place:''}`, goto:'meetings',
+          sys:{ title:m.title, text:`${left>0?`회의 ${left}분 전`:left===0?'회의 시작':'회의 진행 중'} · ${m.start}${m.place?' · '+m.place:''}`, icon:'meet' } });
       }
     });
   },
@@ -3407,7 +3408,8 @@ const AlertEngine = {
       const over=after==='overdue';
       this.pop({ overdue:over, id:t.id, key:AlertCenter.key(t),
         title: over?'마감 시간이 지났습니다':`마감 ${TaskUtil.remainText(t)}`,
-        text:`${t.title} · 마감 ${TaskUtil.dueText(t)}` });
+        text:`${t.title} · 마감 ${TaskUtil.dueText(t)}`,
+        sys:{ title:t.title, text:`${over?'마감 시간 지남':'마감 '+TaskUtil.remainText(t)} · ${TaskUtil.dueText(t)}`, icon:over?'over':'soon' } });
     });
   },
   tick(){
@@ -3438,11 +3440,11 @@ const AlertEngine = {
     this.prev=now; this.schedule();
   },
   /* 업무 알림 팝업은 직접 닫을 때까지 유지 (닫거나 누르면 읽음 처리) */
-  pop({ overdue, title, text, id, key, goto, auto, silent }){
+  pop({ overdue, title, text, id, key, goto, auto, silent, sys }){
     if(id && CENTER_ALERT){                       // 업무 알림 → 화면 가운데 큰 알림창
       CenterAlert.push({ id, key, overdue });
       if(!silent) Sound.play();
-      SystemNotify.show(title,text,id);
+      SystemNotify.show(sys?sys.title:title, sys?sys.text:text, id, sys&&sys.icon);
       return;
     }
     const el=document.createElement('div'); el.className='pop'+(overdue?' overdue':'');
@@ -3456,7 +3458,7 @@ const AlertEngine = {
     this.wrap.prepend(el); this.updateClearAll();
     if(auto) setTimeout(()=>{ el.remove(); this.updateClearAll(); }, auto);
     if(!silent) Sound.play();
-    SystemNotify.show(title,text,id);
+    SystemNotify.show(sys?sys.title:title, sys?sys.text:text, id, sys&&sys.icon);
   },
   /* 팝업이 2개 이상이면 '모두 닫기' 표시 */
   updateClearAll(){
@@ -4082,16 +4084,18 @@ const SystemNotify = {
     }catch(e){ toast('이 환경에서는 시스템 알림을 켤 수 없습니다.'); }
     App.render(); Guide.updatePerm();
   },
-  async show(title,body,id){
+  /* kind(soon·over·meet)가 있으면 업무명·회의명을 제목으로, 상태별 아이콘으로 표시 */
+  async show(title,body,id,kind){
     if(!this.granted()) return;
-    const opt={ body, icon:'icons/icon-192.png', badge:'icons/icon-192.png', tag:id?'task-'+id:'mytask', renotify:true, requireInteraction:true, data:{ id } };
+    if(!kind) title='MY TASK · '+title;
+    const opt={ body, icon:kind?`icons/alert-${kind}.png`:'icons/icon-192.png', badge:'icons/icon-192.png', tag:id?'task-'+id:'mytask', renotify:true, requireInteraction:true, data:{ id } };
     /* 서비스워커로 표시 (안드로이드 크롬은 이 방식만 지원). 아직 준비 전이거나 실패하면 일반 알림으로 다시 시도 */
     try{
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-      if(reg && reg.active){ await reg.showNotification('MY TASK · '+title, opt); return; }
+      if(reg && reg.active){ await reg.showNotification(title, opt); return; }
     }catch(e){}
     try{
-      const n=new Notification('MY TASK · '+title, opt); n.onclick=()=>{ window.focus(); if(id) Modal.open(TaskStore.get(id)); n.close(); };
+      const n=new Notification(title, opt); n.onclick=()=>{ window.focus(); if(id) Modal.open(TaskStore.get(id)); n.close(); };
     }catch(e){}
   }
 };

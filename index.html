@@ -691,6 +691,11 @@ textarea.input{height:96px;padding:10px 12px;resize:vertical}
 .due.due-today{display:inline-flex !important;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .due.due-today .time{margin-left:0}
 .tag.duetoday.overdue{background:var(--red-soft);color:var(--red)}
+.upcoming-card .card-title svg{width:16px;height:16px;color:var(--primary)}
+/* 캘린더의 회의 */
+.cal-chip.meet{background:#e3f5ef;color:#0f7a60;border-left-color:#0f8a6c;display:flex;align-items:center;gap:3px}
+.cal-chip.meet svg{width:11px;height:11px;flex-shrink:0}
+[data-theme="dark"] .cal-chip.meet{background:rgba(32,170,130,.16);color:#5fd3b2}
 /* 대시보드: 회사/개인 묶음 */
 .tasks tr.cat-sep td{padding:7px 16px;font-size:12px;font-weight:700;color:var(--text-2);background:var(--surface);border-bottom:1px solid var(--border)}
 .tasks tr.cat-sep td::before{display:none}
@@ -1327,9 +1332,10 @@ tr:hover .xp-ic{opacity:1}
             <label><input type="radio" name="priority" value="medium" checked><span>보통</span></label>
             <label><input type="radio" name="priority" value="low"><span>낮음</span></label>
           </div>
+          <span class="form-hint">높음으로 정하면 ★ 중요 업무로 주황색 강조돼요.</span>
         </div>
       </div>
-      <button type="button" class="adv-toggle" id="advToggle" aria-expanded="false"><span data-icon="chevR"></span><b>상세 설정</b><small>상세 내용 · 등록일 · 진행 상태 · 중요 · 반복 · 체크리스트 · 알림</small></button>
+      <button type="button" class="adv-toggle" id="advToggle" aria-expanded="false"><span data-icon="chevR"></span><b>상세 설정</b><small>상세 내용 · 등록일 · 진행 상태 · 반복 · 체크리스트 · 알림</small></button>
       <div class="adv-box" id="advBox">
       <div class="form-grid">
         <div class="form-group full">
@@ -1347,9 +1353,6 @@ tr:hover .xp-ic{opacity:1}
             <option value="progress">진행 중</option>
             <option value="done">완료</option>
           </select>
-        </div>
-        <div class="form-group full">
-          <label class="check-inline"><input type="checkbox" name="starred" id="f-starred"><span>★ 중요 업무로 표시</span></label>
         </div>
         <div class="form-group full">
           <label for="f-repeat">반복</label>
@@ -1647,7 +1650,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v22';
+const APP_VERSION = 'v23';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -1825,10 +1828,11 @@ const TaskStore = {
   clearSamples(){ this._tasks.filter(t=>t.sample).forEach(t=>Cloud.remove(t.id)); this._tasks=this._tasks.filter(t=>!t.sample); this._emit(); },
   getAll(){ return [...this._tasks]; },
   get(id){ return this._tasks.find(t=>t.id===id); },
-  add(data){ const t={ ...data, id:this.newId() }; this._tasks.push(t); Cloud.save(t); this._emit(); return t; },
+  add(data){ const t={ ...data, id:this.newId() }; if(t.priority) t.starred = t.priority==='high'; this._tasks.push(t); Cloud.save(t); this._emit(); return t; },
   update(id,data){
     const i=this._tasks.findIndex(t=>t.id===id); if(i<0) return;
     const old=this._tasks[i], next={ ...old, ...data, sample:false };
+    next.starred = next.priority==='high';                 // 중요 표시 = 우선순위 높음
     this._lastSpawn=null;
     if(data.status && data.status!==old.status){
       if(data.status==='done'){
@@ -2080,7 +2084,7 @@ const TaskUtil = {
   SORTS:{
     due:(a,b)=>DateUtil.dueAt(a)-DateUtil.dueAt(b),
     priority:(a,b)=>PRIORITY_ORDER[a.priority]-PRIORITY_ORDER[b.priority],
-    created:(a,b)=>a.createdAt.localeCompare(b.createdAt),
+    created:(a,b)=>a.createdAt.localeCompare(b.createdAt) || (Number(a.id)||0)-(Number(b.id)||0),   // 같은 날이면 먼저 만든 순서(업무 번호 = 만든 시각)
     title:(a,b)=>a.title.localeCompare(b.title,'ko'),
     star:(a,b)=>(b.starred?1:0)-(a.starred?1:0),
     status:(a,b)=>({todo:0,progress:1,done:2}[a.status])-({todo:0,progress:1,done:2}[b.status]),
@@ -2089,7 +2093,8 @@ const TaskUtil = {
   sortBy(list,sort='due:asc'){
     const [key,dir]=sort.split(':'), f=this.SORTS[key]||this.SORTS.due, d=dir==='desc'?-1:1;
     const doneLast=(a,b)=>key==='status'?0:(a.status==='done')-(b.status==='done');   // 완료 업무는 항상 아래로
-    return list.sort((a,b)=>doneLast(a,b) || d*f(a,b) || (DateUtil.dueAt(a)-DateUtil.dueAt(b)));
+    const pri=(a,b)=>key==='due' ? PRIORITY_ORDER[a.priority]-PRIORITY_ORDER[b.priority] : 0;   // 마감이 같으면 우선순위 높은 순
+    return list.sort((a,b)=>doneLast(a,b) || d*f(a,b) || pri(a,b) || (DateUtil.dueAt(a)-DateUtil.dueAt(b)));
   },
   sortByDue(list){ return list.sort((a,b)=>DateUtil.dueAt(a)-DateUtil.dueAt(b) || PRIORITY_ORDER[a.priority]-PRIORITY_ORDER[b.priority]); },
   stats(){
@@ -2146,7 +2151,7 @@ const MENU = [
   { id:'completed', label:'완료 업무', icon:'done',      group:'업무 목록', count:()=>TaskStore.query({status:'done'}).length },
   { id:'calendar',  label:'캘린더',    icon:'calendar',  group:'일정 보기' },
   { id:'meetings',  label:'회의 일정', icon:'users',     group:'일정 보기', count:()=>MeetingStore.onDate(DateUtil.toISO(DateUtil.today())).length },
-  { id:'kanban',    label:'칸반 보드', icon:'columns',   group:'일정 보기' },
+  { id:'kanban',    label:'칸반 보드', icon:'columns',   group:'일정 보기', hidden:true },   // 메뉴에서는 숨김 (목록 화면의 '칸반으로 보기'로 이동)
   { id:'report',    label:'주간 리포트', icon:'report',  group:'일정 보기' },
   { id:'notes',     label:'메모장',    icon:'note',      group:'기타', count:()=>NoteStore.getAll().length },
   { id:'alerts',    label:'알림 센터', icon:'bell',      group:'기타', count:()=>AlertCenter.unreadCount(), alert:true },
@@ -2257,7 +2262,7 @@ const UI = {
       return `<tr class="row-${st} ${t.status==='done'?'task-done':''} ${t.starred?'task-star':''} ${open?'row-open':''}" data-id="${t.id}">
         <td class="cell-title" data-label="업무명"><div class="title-wrap">
           <button class="chk ${t.status==='done'?'on':''}" data-action="toggle" data-id="${t.id}" title="${t.status==='done'?'완료 취소':'완료 처리'}" aria-label="완료 체크">${icon('check')}</button>
-          <button class="star ${t.starred?'on':''}" data-action="star" data-id="${t.id}" title="${t.starred?'중요 표시 해제':'중요 업무로 표시'}" aria-label="중요 표시">${icon('star')}</button>
+          <button class="star ${t.starred?'on':''}" data-action="star" data-id="${t.id}" title="${t.starred?'우선순위 높음 해제 (보통으로)':'우선순위 높음으로 표시'}" aria-label="중요 표시">${icon('star')}</button>
           <div class="tw-body" data-action="rowexpand" data-id="${t.id}" title="${open?'상세 접기':'눌러서 상세 보기'}">
             <div class="task-name"><span class="tn-text">${this.esc(t.title)}</span><span class="xp-ic ${open?'on':''}" aria-hidden="true">${icon('chevR')}</span></div>
             ${this.metaTags(t)}
@@ -2369,13 +2374,24 @@ const VIEWS = {
           ${tile('','남은 업무',open.length,true)}
           ${tile('due','오늘 마감',due.length)}
           ${tile('pinned','직접 지정',pinned.length)}
-          ${tile('done','오늘 완료',done.length)}
+          <button class="t-tile" data-goto="completed" title="완료 업무 화면으로"><span>오늘 완료</span><b>${done.length}</b></button>
         </div>
       </div>
       ${UI.quickAdd()}
       ${open.length>1?`<div class="t-toolbar"><span>남은 업무 ${open.length}건</span>${sortSel}</div>`:''}
       ${list.length ? UI.taskTable(list,{ groupCat:true, catTotals:sorted.reduce((a,t)=>(a[t.category]=(a[t.category]||0)+1,a),{}) }) + (hiddenN?`<button class="t-more" data-action="todayall">${all?'접기 ▲':`나머지 ${hiddenN}건 더 보기 ▼`}</button>`:'')
         : `<div class="t-empty"><b>${done.length?'오늘 할 일을 모두 끝냈어요':'오늘 처리할 업무가 없어요'}</b>${done.length?'완료한 업무는 아래 \'오늘 완료\'에서 볼 수 있어요.':'업무 이름 오른쪽의 ☀ 버튼을 누르면 여기에 추가돼요.'}</div>`}
+    </section>`;
+  },
+  /* 대시보드 '다가오는 업무' — 내일부터 7일 이내 마감 (오늘 완료한 업무는 '완료 업무'에서) */
+  _upcomingCard(){
+    const list=Upcoming.list(7), LIM=6;
+    return `<section class="card upcoming-card">
+      <div class="card-header">
+        <div class="card-title">${icon('upcoming')}다가오는 업무 <span class="cnt-blue">${list.length}</span> <span class="sub">내일부터 7일 이내 마감</span></div>
+        ${list.length?`<button class="link-btn" data-goto="upcoming">전체 보기 →</button>`:''}
+      </div>
+      ${list.length?UI.taskTable(list.slice(0,LIM))+(list.length>LIM?`<button class="t-more" data-goto="upcoming">나머지 ${list.length-LIM}건 '다가오는 업무'에서 보기 →</button>`:''):`<div class="t-empty">내일부터 7일 안에 마감되는 업무가 없어요.</div>`}
     </section>`;
   },
   /* 대시보드 '오늘 완료' — 오늘 할 일과 따로 */
@@ -2498,7 +2514,7 @@ const VIEWS = {
     const todayDueN = Today.due().filter(t=>TaskUtil.dueState(t)!=='overdue').length;
     const cat = c => { const all=TaskStore.query({category:c}); const d=all.filter(t=>t.status==='done').length; return { all:all.length, done:d, pct: all.length?Math.round(d/all.length*100):0 }; };
     const cc=cat('company'), pc=cat('personal'), late=Late.list().length;
-    const sum=[[`오늘 할 일 <b>${Today.open().length}</b>건`,'today'],[`다가오는 업무 <b>${upcoming.length}</b>건`,'upcoming'],[`마감 임박 <b class="c-orange">${urgent.length}</b>건`,null],[`지연 <b class="${late?'c-red':''}">${late}</b>건`,'overdue']];
+    const sum=[[`오늘 할 일 <b>${Today.open().length}</b>건`,'today'],[`다가오는 업무 <b>${upcoming.length}</b>건`,'upcoming'],[`마감 임박 <b class="c-orange">${urgent.length}</b>건`,'upcoming'],[`지연 <b class="${late?'c-red':''}">${late}</b>건`,'overdue']];
 
     return `
     ${TaskStore.hasSamples()?`<div class="sample-banner">${icon('info')}<span>지금 보이는 업무 중 일부는 <b>예시 데이터</b>입니다. 직접 수정한 업무는 남고 나머지 예시만 지울 수 있습니다.</span><button class="btn btn-outline btn-sm" data-action="clearsamples">예시 데이터 지우기</button></div>`:''}
@@ -2512,25 +2528,10 @@ const VIEWS = {
     <section class="dash-main">
       <div class="dash-col">
         ${VIEWS._todayCard()}
-        ${VIEWS._doneTodayCard()}
+        ${VIEWS._upcomingCard()}
       </div>
 
       <div class="side-stack">
-        <div class="card urgent-card">
-          <div class="card-header">
-            <div class="card-title">${icon('clock')}마감 임박 <span class="cnt-orange">${urgent.length}</span></div>
-            <span class="sub">내일 이후 · 알림 시점이 지난 업무</span>
-          </div>
-          ${todayDueN?`<button class="ug-today" data-action="gotoday" data-f="due">${icon('sun')}<span>오늘 마감 <b>${todayDueN}건</b>은 '오늘 할 일'에서 확인</span><em>보기 →</em></button>`:''}
-          ${urgent.length ? (()=>{ const g={}; urgent.slice(0,6).forEach(t=>(g[t.dueDate] ||= []).push(t));
-            return Object.keys(g).map(d=>{ const n=DateUtil.diffFromToday(d);
-              return `<div class="ug-day">${n===1?'내일 · ':''}${Postpone.fmt(d)}</div><ul class="deadline-list">${g[d].map(t=>`<li class="deadline-item soon ug-item" data-action="edit" data-id="${t.id}" title="눌러서 수정">
-                <div class="deadline-info"><div class="deadline-title">${t.starred?'<span class="star-inline">★</span>':''}${UI.esc(t.title)}</div>
-                <div class="deadline-meta">${UI.catBadge(t.category)}${t.dueTime?`<span class="ug-time">${t.dueTime}까지</span>`:'<span>하루 종일</span>'}</div></div></li>`).join('')}</ul>`; }).join('')
-              + (urgent.length>6?`<div class="kb-more">외 ${urgent.length-6}건 · <button class="link-btn" data-goto="upcoming">다가오는 업무에서 보기 →</button></div>`:''); })()
-          : `<div class="t-empty">내일 이후 마감이 임박한 업무가 없어요.</div>`}
-        </div>
-
         ${VIEWS._lateCard()}
         ${VIEWS._meetCard()}
 
@@ -2550,6 +2551,7 @@ const VIEWS = {
     return `<div class="card">
       <div class="card-header">
         <div class="card-title">${cfg.title}</div>
+        ${cfg.fixedStatus?'':`<button class="btn btn-outline btn-sm" data-goto="kanban" title="진행 상태(예정·진행 중·완료)별 카드로 보기">${icon('columns')}칸반으로 보기</button>`}
       </div>
       ${cfg.fixedStatus?'':UI.quickAdd()}
       ${UI.toolbar(st,{ showStatus:!cfg.fixedStatus })}
@@ -2595,7 +2597,7 @@ const VIEWS = {
       </div>`;
     };
     return `
-    <div class="kb-toolbar">
+    <div class="kb-toolbar"><button class="btn btn-outline btn-sm" data-goto="all" title="전체 업무 목록으로">${icon('list')}목록으로 보기</button>
       <div class="seg-chips">${[['','전체'],['company','회사 업무'],['personal','개인 일정']].map(([v,l])=>`<button class="${st.scope===v?'on':''}" data-action="kbscope" data-scope="${v}">${l}</button>`).join('')}</div>
       <button type="button" class="field star-filter ${st.starOnly?'on':''}" data-action="kbstar" style="height:40px;padding:0 12px;border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;gap:6px;background:var(--surface)">${icon('star')}중요만</button>
       <span class="kb-hint">카드를 끌어서 옮기거나 ◀ ▶ 버튼으로 상태를 바꿀 수 있어요</span>
@@ -2667,12 +2669,16 @@ const VIEWS = {
     const first=new Date(y,m,1), start=new Date(y,m,1-first.getDay());
     const todayISO=DateUtil.toISO(DateUtil.today());
     const byDate={}; TaskStore.getAll().forEach(t=>(byDate[t.dueDate] ||= []).push(t));
+    /* 회의 일정(반복 회의 포함)도 날짜 칸에 함께 — 회의가 먼저, 시간순 */
+    const last=new Date(start); last.setDate(start.getDate()+41);
+    const meetBy={}; MeetingStore.between(DateUtil.toISO(start),DateUtil.toISO(last)).forEach(mt=>(meetBy[mt.date] ||= []).push(mt));
     let cells='';
     for(let i=0;i<42;i++){
       const d=new Date(start); d.setDate(start.getDate()+i);
-      const iso=DateUtil.toISO(d), items=byDate[iso]||[];
+      const iso=DateUtil.toISO(d), meets=meetBy[iso]||[], items=[...meets.map(mt=>({ _m:mt })), ...(byDate[iso]||[])];
       const cls=['cal-cell', d.getMonth()!==m?'other':'', iso===todayISO?'today':''].join(' ');
       const chips=items.slice(0,3).map(t=>{
+        if(t._m){ const mt=t._m; return `<div class="cal-chip meet ${MeetingStore.state(mt)==='past'?'done':''}" data-action="editmeet" data-id="${mt.id}" data-date="${mt.date}" title="회의 · ${UI.esc(mt.start)} ${UI.esc(mt.title)}${mt.place?' · '+UI.esc(mt.place):''}">${icon('users')}${UI.esc(mt.start)} ${UI.esc(mt.title)}</div>`; }
         const s=TaskUtil.dueState(t);
         return `<div class="cal-chip ${t.category} ${s==='done'?'done':''} ${s==='overdue'?'overdue':''}" data-action="edit" data-id="${t.id}" title="${UI.esc(t.title)}">${t.starred?'★ ':''}${t.dueTime?t.dueTime+' ':''}${UI.esc(t.title)}</div>`;
       }).join('');
@@ -2688,7 +2694,7 @@ const VIEWS = {
           <button class="btn btn-outline btn-sm" data-cal="0">오늘</button>
         </div>
         <div class="header-actions" style="align-items:center;gap:16px">
-          <div class="legend"><span><i style="background:var(--primary)"></i>회사 업무</span><span><i style="background:var(--purple)"></i>개인 일정</span><span><i style="background:var(--red)"></i>마감 경과</span></div>
+          <div class="legend"><span><i style="background:var(--primary)"></i>회사 업무</span><span><i style="background:var(--purple)"></i>개인 일정</span><span><i style="background:#0f8a6c"></i>회의</span><span><i style="background:var(--red)"></i>마감 경과</span></div>
           <button class="btn btn-outline btn-sm" data-action="export" data-scope="all">${icon('calendar')}캘린더로 내보내기</button>
         </div>
       </div>
@@ -2790,6 +2796,7 @@ const App = {
   renderNav(){
     let html='', group='';
     MENU.forEach(m=>{
+      if(m.hidden && m.id!==this.current) return;
       if(m.group!==group){ group=m.group; html+=`<div class="nav-label">${group}</div>`; }
       const c=m.count?m.count():null;
       html+=`<button class="nav-item ${m.id===this.current?'active':''}" data-goto="${m.id}">${icon(m.icon)}<span>${m.label}</span>${c!==null&&c>0?`<span class="count ${m.alert?'alert':''}">${c}</span>`:''}</button>`;
@@ -2831,7 +2838,6 @@ const Modal = {
     if(!isPreset){ const m=/^([mhd])(\d+)$/.exec(code); if(m){ f.alertUnit.value=m[1]; f.alertNum.value=m[2]; } }
     this.toggleCustom();
     f.dueTime.value = data.dueTime || '';
-    f.starred.checked = !!data.starred;
     this.setAdv(!!task);
     f.repeat.value = data.repeat==='weekdays' ? 'daily' : (data.repeat || '');   // 예전 '평일' = 지금의 '매일'
     f.repeatUntil.value = data.repeatUntil || ''; this.toggleUntil();
@@ -2878,7 +2884,7 @@ const Modal = {
     const repeatUntil = fd.repeat ? (fd.repeatUntil||'') : '';
     if(repeatUntil && repeatUntil<fd.dueDate){ this.setAdv(true); f.repeatUntil.classList.add('invalid'); return toast('반복 종료일은 마감일 이후여야 합니다.'); }
     f.repeatUntil.classList.remove('invalid');
-    const payload={ title:fd.title.trim(), category:fd.category, detail:fd.detail.trim(), createdAt:fd.createdAt, dueDate:fd.dueDate, priority:fd.priority, status:fd.status, dueTime:fd.dueTime||'', alert, starred:f.starred.checked, repeat:fd.repeat||'', repeatUntil, repeatDay: Modal.repeatDayFor(fd), checklist:this.cl.filter(c=>c.text.trim()).map(c=>({ ...c, text:c.text.trim() })) };
+    const payload={ title:fd.title.trim(), category:fd.category, detail:fd.detail.trim(), createdAt:fd.createdAt, dueDate:fd.dueDate, priority:fd.priority, status:fd.status, dueTime:fd.dueTime||'', alert, starred:fd.priority==='high', repeat:fd.repeat||'', repeatUntil, repeatDay: Modal.repeatDayFor(fd), checklist:this.cl.filter(c=>c.text.trim()).map(c=>({ ...c, text:c.text.trim() })) };
     if(fd.id){ TaskStore.update(Number(fd.id),payload); toast('업무가 수정되었습니다.'); }
     else { TaskStore.add(payload); toast('새 업무가 등록되었습니다.'); }
     this.close();
@@ -3236,7 +3242,7 @@ document.addEventListener('click',e=>{
     case 'clearsamples': TaskStore.clearSamples(); toast('예시 데이터를 지웠습니다.'); break;
     case 'cloudlogin': Settings.close(); Cloud.signIn(); break;
     case 'cloudlogout': Settings.close(); Cloud.signOut(); break;
-    case 'star': { const t=TaskStore.get(id); TaskStore.update(id,{ starred:!t.starred }); break; }
+    case 'star': { const t=TaskStore.get(id), hi=t.priority==='high'; TaskStore.update(id,{ priority: hi?'medium':'high' }); toast(hi?`"${t.title}" 우선순위를 보통으로 바꿨어요.`:`"${t.title}" 우선순위를 높음으로 바꿨어요.`); break; }
     case 'starfilter': { const st=(listState[App.current] ||= {}); st.starOnly=!st.starOnly; App.render(); break; }
     case 'newnote': { const n=NoteStore.add(); NoteEditor.open(n.id); break; }
     case 'opennote': { if(e.target.closest('[data-action="pinnote"]')) break; NoteEditor.open(id); break; }
@@ -3987,6 +3993,18 @@ function renderSaveState(){
   const row=document.getElementById('cloudRow'); if(row) row.style.display=(st==='local' && Cloud.available())?'flex':'none';
 }
 
+const StarSync = {
+  busy:false,
+  run(){
+    if(this.busy) return; this.busy=true;
+    try{ TaskStore.getAll().forEach(t=>{
+      if(t.starred && t.priority!=='high') TaskStore.update(t.id,{ priority:'high' });
+      else if(!!t.starred !== (t.priority==='high')) TaskStore.update(t.id,{});
+    }); }finally{ this.busy=false; }
+  }
+};
+TaskStore.subscribe(()=>setTimeout(()=>StarSync.run(),0));
+setTimeout(()=>StarSync.run(),0);
 const WeekendFix = {
   busy:false,
   run(){

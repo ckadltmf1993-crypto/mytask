@@ -1411,8 +1411,11 @@ tr:hover .xp-ic{opacity:1}
         </div>
       </div>
       <label class="check-row"><input type="checkbox" id="exSkipOverdue" checked>마감이 지난 업무는 제외</label>
+      <label class="check-row"><input type="checkbox" id="exMeet" checked>회의 일정도 함께 (반복 회의는 반복 일정으로)</label>
+      <label class="check-row"><input type="checkbox" id="exDone" checked>최근 30일 안에 완료한 업무는 '✓ 완료'로 바꿔 넣기</label>
       <div class="export-summary">
         <div><span>내보낼 업무</span><b id="exCount">0</b>건</div>
+        <div><span>회의</span><b id="exMeetCount">0</b>건</div>
         <div><span>알람 포함</span><b id="exAlarm">0</b>건</div>
       </div>
       <div class="guide-box">
@@ -1421,7 +1424,8 @@ tr:hover .xp-ic{opacity:1}
           <li><b>아이폰</b>파일을 열고 '모두 추가' → 저장할 캘린더 선택</li>
           <li><b>안드로이드</b>파일을 구글 캘린더 또는 삼성 캘린더로 열어 '가져오기'</li>
           <li><b>PC</b>구글 캘린더 → 설정 → 가져오기/내보내기 → 파일 선택, 또는 아웃룩에서 파일 열기</li>
-          <li><b>참고</b>완료된 업무는 자동으로 제외되며, 업무를 수정한 뒤에는 다시 내보내야 반영됩니다.</li>
+          <li><b>다시 내보내기</b>같은 업무·회의는 새로 추가되지 않고 바뀐 내용으로 덮어써져요. 업무를 고친 뒤 다시 내보내서 같은 캘린더에 넣으면 돼요.</li>
+          <li><b>참고</b>MY TASK에서 삭제한 업무·회의는 캘린더에서 직접 지워 주세요.</li>
         </ul>
       </div>
     </div>
@@ -1650,7 +1654,7 @@ tr:hover .xp-ic{opacity:1}
    [A] 아이콘 — 인라인 SVG (외부 라이브러리 없이 동작)
    ========================================================= */
 /* 앱 버전 — 업데이트할 때 sw.js의 VERSION과 함께 올려 주세요 */
-const APP_VERSION = 'v23';
+const APP_VERSION = 'v24';
 const ICONS = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
@@ -3500,38 +3504,68 @@ const CalendarExport = {
     return off;
   },
   vevent(t){
-    const allDay=!t.dueTime, L=['BEGIN:VEVENT', `UID:mytask-${t.id}-${this.ymd(t.createdAt)}@mytask`, `DTSTAMP:${this.utc(new Date())}`];
+    const allDay=!t.dueTime, done=t.status==='done', now=this.utc(new Date());
+    /* UID는 예전 버전과 같은 규칙 그대로 → 예전에 내보낸 일정도 새로 생기지 않고 바뀐 내용으로 덮어써짐 */
+    const L=['BEGIN:VEVENT', `UID:mytask-${t.id}-${this.ymd(t.createdAt)}@mytask`, `DTSTAMP:${now}`, `LAST-MODIFIED:${now}`, `SEQUENCE:${this.seq()}`];
     if(allDay){ const n=DateUtil.parse(t.dueDate); n.setDate(n.getDate()+1); L.push(`DTSTART;VALUE=DATE:${this.ymd(t.dueDate)}`, `DTEND;VALUE=DATE:${this.ymd(DateUtil.toISO(n))}`); }
     else { const st=this.eventStart(t); L.push(`DTSTART:${this.utc(st)}`, `DTEND:${this.utc(new Date(st.getTime()+30*60000))}`); }
     const desc=[`업무 구분: ${LABELS.categoryFull[t.category]}`, `우선순위: ${LABELS.priority[t.priority]}`, `진행 상태: ${LABELS.status[t.status]}`, `마감 알림: ${TaskUtil.alertLabel(t)}`];
     if(t.detail) desc.push('', t.detail);
-    L.push(`SUMMARY:${this.esc(`[${LABELS.category[t.category]}] ${t.title}`)}`,
+    L.push(`SUMMARY:${this.esc(`${done?'✓ 완료 · ':''}[${LABELS.category[t.category]}] ${t.title}`)}`,
            `DESCRIPTION:${this.esc(desc.join('\n'))}`,
            `CATEGORIES:${this.esc(LABELS.categoryFull[t.category])}`,
            `PRIORITY:${{high:1,medium:5,low:9}[t.priority]}`,
            'TRANSP:TRANSPARENT');
-    const off=this.alarmOffset(t,allDay);
+    const off=done?null:this.alarmOffset(t,allDay);
     if(off!==null) L.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${this.esc('마감 알림: '+t.title)}`,`TRIGGER:${this.trigger(off)}`,'END:VALARM');
     L.push('END:VEVENT');
     return L;
   },
-  build(tasks){
+  /* 다시 내보낼 때마다 커지는 번호 (캘린더 앱이 '더 새 내용'으로 알아봄) */
+  seq(){ return Math.floor(Date.now()/60000)-29000000; },
+  local(iso,hm){ return `${this.ymd(iso)}T${(hm||'00:00').replace(':','')}00`; },   // 기기 시간대 기준 시각
+  /* 회의 일정 (반복 회의는 캘린더에서도 반복 일정으로) */
+  vmeet(m){
+    const now=this.utc(new Date()), [h,mi]=m.start.split(':').map(Number);
+    const endHM = m.end || `${String(Math.min(23,h+1)).padStart(2,'0')}:${String(h>=23?59:mi).padStart(2,'0')}`;
+    const L=['BEGIN:VEVENT',`UID:mytask-meet-${m.id}@mytask`,`DTSTAMP:${now}`,`LAST-MODIFIED:${now}`,`SEQUENCE:${this.seq()}`,
+      `DTSTART:${this.local(m.date,m.start)}`,`DTEND:${this.local(m.date,endHM)}`,
+      `SUMMARY:${this.esc('[회의] '+m.title)}`];
+    if(m.place) L.push(`LOCATION:${this.esc(m.place)}`);
+    if(m.memo) L.push(`DESCRIPTION:${this.esc(m.memo)}`);
+    if(m.repeat){
+      const s0=DateUtil.parse(m.date), until=m.repeatUntil?`;UNTIL=${this.ymd(m.repeatUntil)}T235959`:'';
+      const DAYS=['SU','MO','TU','WE','TH','FR','SA'], dd=s0.getDate();
+      const rule={ daily:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+                   weekly:`FREQ=WEEKLY;BYDAY=${DAYS[s0.getDay()]}`,
+                   biweekly:`FREQ=WEEKLY;INTERVAL=2;BYDAY=${DAYS[s0.getDay()]}`,
+                   monthly: dd>=29 ? `FREQ=MONTHLY;BYMONTHDAY=${Array.from({length:dd-27},(_,i)=>28+i).join(',')};BYSETPOS=-1` : `FREQ=MONTHLY;BYMONTHDAY=${dd}` }[m.repeat];
+      if(rule) L.push(`RRULE:${rule}${until}`);
+      (m.skips||[]).forEach(d=>L.push(`EXDATE:${this.local(d,m.start)}`));
+    }
+    const a=MeetAlert.mins(m);
+    if(a!==null) L.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${this.esc('회의 알림: '+m.title)}`,`TRIGGER:-PT${a}M`,'END:VALARM');
+    L.push('END:VEVENT');
+    return L;
+  },
+  build(tasks,meets=[]){
     let tz='Asia/Seoul'; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz; }catch(e){}
     const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MY TASK//Task Export//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:MY TASK',`X-WR-TIMEZONE:${tz}`];
     tasks.forEach(t=>L.push(...this.vevent(t)));
+    meets.forEach(m=>L.push(...this.vmeet(m)));
     L.push('END:VCALENDAR');
     return L.map(l=>this.fold(l)).join('\r\n')+'\r\n';
   },
   filename(suffix=''){ return `mytask_${this.ymd(DateUtil.toISO(new Date()))}${suffix}.ics`; },
-  download(tasks,name){
-    const url=URL.createObjectURL(new Blob([this.build(tasks)],{ type:'text/calendar;charset=utf-8' }));
+  download(tasks,name,meets=[]){
+    const url=URL.createObjectURL(new Blob([this.build(tasks,meets)],{ type:'text/calendar;charset=utf-8' }));
     const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   },
   /* 휴대폰: 공유 시트로 캘린더·메신저 앱에 바로 보내기 */
   canShare(){ try{ return !!(navigator.canShare && navigator.canShare({ files:[new File(['x'],'t.ics',{type:'text/calendar'})] })); }catch(e){ return false; } },
-  async share(tasks,name){
-    const file=new File([this.build(tasks)], name, { type:'text/calendar' });
+  async share(tasks,name,meets=[]){
+    const file=new File([this.build(tasks,meets)], name, { type:'text/calendar' });
     try{ await navigator.share({ files:[file], title:'MY TASK 일정' }); return true; }catch(e){ return e.name==='AbortError' ? null : false; }
   }
 };
@@ -3547,22 +3581,30 @@ const ExportModal = {
   },
   close(){ this.el.classList.remove('open'); },
   selected(){
-    const scope=this.el.querySelector('[name=exScope]:checked').value, skip=document.getElementById('exSkipOverdue').checked;
-    return TaskUtil.sortByDue(TaskStore.query({ excludeDone:true, ...(scope==='all'?{}:{category:scope}) }))
-      .filter(t=>!skip || TaskUtil.dueState(t)!=='overdue');
+    const scope=this.el.querySelector('[name=exScope]:checked').value, skip=document.getElementById('exSkipOverdue').checked, withDone=document.getElementById('exDone').checked;
+    const lim=DateUtil.toISO(new Date(DateUtil.today().getTime()-30*864e5));
+    return TaskUtil.sortByDue(TaskStore.query({ ...(scope==='all'?{}:{category:scope}) }))
+      .filter(t=> t.status==='done' ? (withDone && (t.completedAt||t.dueDate)>=lim) : (!skip || TaskUtil.dueState(t)!=='overdue'));
+  },
+  /* 회의: 오늘 이후 회의 + 아직 끝나지 않은 반복 회의 */
+  meetings(){
+    if(!document.getElementById('exMeet').checked) return [];
+    const today=DateUtil.toISO(DateUtil.today());
+    return MeetingStore.getAll().filter(m=>m.start && (m.repeat ? !(m.repeatUntil && m.repeatUntil<today) : m.date>=today));
   },
   update(){
-    const list=this.selected();
+    const list=this.selected(), meets=this.meetings();
     document.getElementById('exCount').textContent=list.length;
-    document.getElementById('exAlarm').textContent=list.filter(t=>TaskUtil.parseAlert(t)).length;
-    document.getElementById('exDownload').disabled=!list.length;
+    document.getElementById('exMeetCount').textContent=meets.length;
+    document.getElementById('exAlarm').textContent=list.filter(t=>t.status!=='done' && TaskUtil.parseAlert(t)).length+meets.filter(m=>MeetAlert.mins(m)!==null).length;
+    document.getElementById('exDownload').disabled=!list.length && !meets.length;
   },
   async run(mode){
-    const list=this.selected(); if(!list.length) return toast('내보낼 업무가 없습니다.');
+    const list=this.selected(), meets=this.meetings(); if(!list.length && !meets.length) return toast('내보낼 일정이 없습니다.');
     const name=CalendarExport.filename();
-    if(mode==='share'){ const r=await CalendarExport.share(list,name); if(r===null) return; if(!r) return toast('공유할 수 없어 파일로 저장합니다.'), CalendarExport.download(list,name); }
-    else CalendarExport.download(list,name);
-    this.close(); toast(`${list.length}건의 일정을 내보냈습니다. 파일을 열어 캘린더에 추가하세요.`);
+    if(mode==='share'){ const r=await CalendarExport.share(list,name,meets); if(r===null) return; if(!r) return toast('공유할 수 없어 파일로 저장합니다.'), CalendarExport.download(list,name,meets); }
+    else CalendarExport.download(list,name,meets);
+    this.close(); toast(`업무 ${list.length}건${meets.length?`, 회의 ${meets.length}건`:''}을 내보냈습니다. 파일을 열어 캘린더에 추가하세요.`);
   }
 };
 ExportModal.el.addEventListener('click',e=>{ if(e.target===ExportModal.el || e.target.closest('[data-ex-close]')) ExportModal.close(); });
